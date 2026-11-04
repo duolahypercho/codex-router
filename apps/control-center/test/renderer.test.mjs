@@ -1801,20 +1801,33 @@ test(`${language} covers every page, dialogs, raw values, English round trips an
         language: document.documentElement.lang,
         htmlLang: document.documentElement.lang,
         visibility: document.visibilityState,
+        visibilityState: document.visibilityState,
+        readyState: document.readyState,
+        viewport: { width: innerWidth, height: innerHeight },
         storedLanguage: localStorage.getItem("codex-router-language"),
         headings: [...document.querySelectorAll("h1")].map(element => element.textContent),
-        headingBoxes: [...document.querySelectorAll("h1")].map(element => ({
-          text: element.textContent,
-          width: element.getBoundingClientRect().width,
-          height: element.getBoundingClientRect().height,
-        })),
+        headingDetails: [...document.querySelectorAll("h1")].slice(0, 8).map(element => {
+          const ancestors = [];
+          for (let current = element; current && ancestors.length < 6; current = current.parentElement) {
+            const style = getComputedStyle(current);
+            const rect = current.getBoundingClientRect();
+            ancestors.push({
+              tag: current.tagName, hidden: current.hidden, inert: current.inert,
+              ariaHidden: current.getAttribute("aria-hidden"), role: current.getAttribute("role"),
+              ariaLabel: current.getAttribute("aria-label"),
+              display: style.display, visibility: style.visibility, opacity: style.opacity,
+              rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
+            });
+          }
+          return { text: element.textContent, ancestors };
+        }),
         selects: [...document.querySelectorAll("select")].map(element => ({
           label: element.getAttribute("aria-label"), value: element.value,
         })),
         events: window.__localeSelectionEvents,
         healthReads: window.routerControlTest.healthReads(),
       })).catch(collectionError => ({ collectionError: String(collectionError) }));
-      const detail = `Language transition diagnostic: ${JSON.stringify({ requestedLanguage: language, selected, ...state, pageErrors: errors, consoleErrors, failedRequests })}`;
+      const detail = `Language transition diagnostic: ${JSON.stringify({ language, expectedHeading: copy.settings, browserVersion: browser.version(), requestedLanguage: language, selected, ...state, pageErrors: errors, consoleErrors, failedRequests })}`;
       console.error("Locale transition state:", detail);
       const originalStack = error.stack;
       error.message += `\n${detail}`;
