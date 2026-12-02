@@ -6,6 +6,10 @@
 
 以下命令从已安装源码目录执行。Windows 将 `./bin/model-router codex` 替换为 `.\model-router.ps1 codex`，`./bin/curate-models` 替换为 `.\codex-router.ps1 curate-models`，`./bin/control` 替换为 `node src/control.mjs`。
 
+## Codex Code Mode
+
+在 `user-models.json` 中，仅对已通过多轮自定义 `exec` 调用验证的路由设置 `"toolMode": "code_mode_only"`。原生 `Codex` 会保留工具 Schema 并调度工具。未启用此选项的模型保持默认的直接工具行为。更改后需要重新生成目录，并由新启动的 `Codex` 加载。
+
 ## 连接供应商
 
 在本机隐藏提示中输入密钥，启用供应商，再查看就绪状态。
