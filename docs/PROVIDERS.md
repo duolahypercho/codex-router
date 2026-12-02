@@ -79,6 +79,10 @@ npm install -g @xai-official/grok
 grok login --oauth
 ```
 
+### Codex Code Mode
+
+In `user-models.json`, set `"toolMode": "code_mode_only"` only for a route verified with multi-turn custom exec calls. Native Codex retains tool schemas and dispatches tools. Default direct tool behavior stays in effect for models without this opt-in. Regenerating the catalog is required, and a newly started Codex must load it.
+
 ### Search capabilities
 
 Other routed providers can use Codex's client-side (standalone) web search when

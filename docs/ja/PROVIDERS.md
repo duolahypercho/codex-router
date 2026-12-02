@@ -6,6 +6,10 @@
 
 以下はインストール済みソースディレクトリのコマンドです。Windows では `./bin/model-router codex` を `.\model-router.ps1 codex`、`./bin/curate-models` を `.\codex-router.ps1 curate-models`、`./bin/control` を `node src/control.mjs` に置き換えます。
 
+## Codex Code Mode
+
+`user-models.json` で `"toolMode": "code_mode_only"` を設定するのは、マルチターンのカスタム `exec` 呼び出しで検証済みのルートのみにしてください。ネイティブの `Codex` がツールスキーマを保持し、ツールをディスパッチします。このオプトインがないモデルでは、デフォルトの直接ツール動作が維持されます。カタログを再生成し、新しく起動した `Codex` で読み込む必要があります。
+
 ## 接続する
 
 ローカルの非表示プロンプトでキーを入力し、プロバイダーを有効化して状態を確認します。

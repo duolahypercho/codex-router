@@ -718,6 +718,17 @@ test("merged catalog derives a missing behavior base instruction from its templa
   assert.doesNotMatch(routed.base_instructions, /GPT-5/);
 });
 
+test("only the opted-in route advertises native Code Mode", () => {
+  const native = { ...template, tool_mode: "code_mode_only", use_responses_lite: true };
+  const optedIn = { ...grok, slug: "example/code-mode", toolMode: "code_mode_only" };
+  const merged = buildMergedCatalog({ models: [native] }, [grok, optedIn]);
+  const bySlug = new Map(merged.map((model) => [model.slug, model]));
+  assert.equal(bySlug.get(optedIn.slug).tool_mode, "code_mode_only");
+  assert.equal(bySlug.get(optedIn.slug).use_responses_lite, false);
+  assert.equal(bySlug.get(grok.slug).tool_mode, undefined);
+  assert.equal(bySlug.get(native.slug).tool_mode, "code_mode_only");
+});
+
 test("merged catalog does not inherit native tool mode from a fallback template", () => {
   const sol = {
     ...template,
