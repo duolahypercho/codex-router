@@ -99,6 +99,12 @@ test("curation metadata can expose provider-verified reasoning summaries", () =>
   assert.equal(entry.defaultReasoningSummary, "auto");
 });
 
+test("curation retains an explicit Code Mode selection", () => {
+  const options = { providerId: "openrouter", upstreamId: "vendor/example", priority: 100 };
+  assert.equal(userModelEntry(options).toolMode, undefined);
+  assert.equal(userModelEntry({ ...options, metadata: { toolMode: "code_mode_only" } }).toolMode, "code_mode_only");
+});
+
 test("curation metadata preserves only explicit endpoint capabilities", () => {
   const entry = userModelEntry({
     providerId: "openrouter",
@@ -306,6 +312,10 @@ test("registry merges valid user models and skips collisions", async () => {
       ...userModelEntry({ providerId: "deepseek", upstreamId: "deepseek-self-certified", priority: 112 }),
       multiAgentVersion: "v2",
     },
+    {
+      ...userModelEntry({ providerId: "deepseek", upstreamId: "bad-tool-mode", priority: 120 }),
+      toolMode: "unknown",
+    },
     // Reasoning-summary capability fields must agree. A valid enum on its own
     // must not make the catalog claim summaries for a model that does not
     // explicitly support them.
@@ -407,6 +417,7 @@ test("registry merges valid user models and skips collisions", async () => {
     registry.USER_MODELS_SKIPPED.get("deepseek/deepseek-bad-upgrade"),
     /upgrades to unknown model no-such\/model/,
   );
+  assert.match(registry.USER_MODELS_SKIPPED.get("deepseek/bad-tool-mode"), /Invalid toolMode/);
   assert.equal(registry.USER_MODELS_SKIPPED.has("deepseek/deepseek-user-test"), false);
   const merged = registry.MODEL_BY_SLUG.get("deepseek/deepseek-user-test");
   assert.equal(merged.listed, true);
