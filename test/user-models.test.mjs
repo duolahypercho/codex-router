@@ -202,7 +202,7 @@ test("registry merges valid user models and skips collisions", async () => {
       providerId: "deepseek",
       upstreamId: "deepseek-user-test",
       priority: 100,
-      metadata: { availabilityNux: "Now available through your DeepSeek key." },
+      metadata: { availabilityNux: "Now available through your DeepSeek key.", toolMode: "code_mode_only" },
     }),
     // Collides with a built-in slug and must be skipped, not fatal.
     { ...userModelEntry({ providerId: "deepseek", upstreamId: "deepseek-v4-pro", priority: 101 }) },
@@ -421,6 +421,7 @@ test("registry merges valid user models and skips collisions", async () => {
   assert.equal(registry.USER_MODELS_SKIPPED.has("deepseek/deepseek-user-test"), false);
   const merged = registry.MODEL_BY_SLUG.get("deepseek/deepseek-user-test");
   assert.equal(merged.listed, true);
+  assert.equal(merged.toolMode, "code_mode_only");
   assert.equal(merged.availabilityNux, "Now available through your DeepSeek key.");
   assert.deepEqual(
     registry.MODEL_BY_SLUG.get("deepseek/deepseek-standalone-search").searchTool,
