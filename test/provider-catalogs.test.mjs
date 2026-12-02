@@ -11,8 +11,8 @@ import {
 
 test("every selectable provider remains a canonical UI family", () => {
   const canonical = [...PROVIDERS.values()].filter((provider) => !provider.variantOf);
-  assert.equal(canonical.length, 51);
-  assert.equal(PROVIDERS.size, 60);
+  assert.equal(canonical.length, 52);
+  assert.equal(PROVIDERS.size, 61);
 });
 
 test("catalog capability comes from backend provider definitions", () => {

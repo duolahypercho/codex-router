@@ -197,8 +197,12 @@ test("the discovery workflow keeps live secrets away from pull-request code", ()
     /\$\{\{ secrets\./,
     "provider secrets must be scoped to the live audit step",
   );
+  // Catalog-only providers the maintainers hold no key for. The live audit
+  // reports them as skipped, so they need no repository secret.
+  const withoutRepositorySecret = new Set(["obscurify"]);
   for (const provider of PROVIDERS.values()) {
     if (
+      withoutRepositorySecret.has(provider.id) ||
       provider.variantOf ||
       provider.credential?.resolver ||
       providerCatalogKind(provider) !== "models-endpoint" ||
