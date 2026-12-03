@@ -1,0 +1,1 @@
+- **Morse is now a catalog-only provider.** Its OpenAI-compatible API (`https://inference.trymorse.ai/v1`, key `MORSE_API_KEY`, endpoint override `MORSE_API_BASE_URL`) is registered for routing and credential isolation like Together AI and SiliconFlow. It ships no preselected models: store a key, then run `./bin/curate-models morse` to choose models from its live catalog.
