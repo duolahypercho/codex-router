@@ -74,6 +74,7 @@ jobs:
           MIMO_API_KEY: ${{ secrets.MIMO_API_KEY }}
           MINIMAX_API_KEY: ${{ secrets.MINIMAX_API_KEY }}
           MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+          MORSE_API_KEY: ${{ secrets.MORSE_API_KEY }}
           NANOGPT_API_KEY: ${{ secrets.NANOGPT_API_KEY }}
           NOUS_API_KEY: ${{ secrets.NOUS_API_KEY }}
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
