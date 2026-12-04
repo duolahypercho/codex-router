@@ -93,7 +93,7 @@ user.
    never select or toggle it separately. Command Code uses its stored or
    environment API key; it has no router-managed CLI sign-in path. The
    catalog-only providers `abliteratedllm`, `aimlapi`, `atlascloud`, `groq`, `together`, `fireworks`,
-   `cerebras`, `mistral`, `nvidia-nim`, `obscurify`, `runcrate`, `siliconflow`, `huggingface`,
+   `cerebras`, `mistral`, `nvidia-nim`, `obscurify`, `requesty`, `runcrate`, `siliconflow`, `huggingface`,
    `gemini-api`, `github-copilot`, `chutes`, `orca`, `standardcompute`, `llmtr`, and `vertex` are also selectable, but they ship no
    preselected models: after
    the credential is stored, the user must run `bin/curate-models PROVIDER` in an
