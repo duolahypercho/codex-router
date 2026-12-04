@@ -66,3 +66,15 @@ node src/vision-benchmark.mjs qwen2.5vl:3b
 ```
 
 agent-check 在临时工作区进行两次工具任务并报告结果。读图模型通过已知图像测试文字与数字准确率，随后在 [Codex 图片桥接](CODEX.md)中显式选择。
+
+## Rapid-MLX
+
+在 Apple Silicon 上启动 Rapid-MLX，然后在另一个终端启用提供商并选择聊天模型。无需 API 密钥。
+
+```sh
+rapid-mlx serve <model> --port 8000
+./bin/model-router codex providers enable rapidmlx
+./bin/curate-models rapidmlx
+```
+
+默认地址为 `http://127.0.0.1:8000/v1`。使用其他回环地址时，设置 `MODEL_ROUTER_RAPIDMLX_BASE_URL`。

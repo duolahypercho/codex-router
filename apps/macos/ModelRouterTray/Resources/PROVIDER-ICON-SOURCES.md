@@ -20,6 +20,7 @@ blue accent and DeepSeek's original blue mark are preserved.
 | Z.AI (GLM) | https://z.ai/ | https://www.google.com/s2/favicons?domain=z.ai&sz=128 |
 | Qwen | https://qwen.ai/ | https://www.google.com/s2/favicons?domain=qwen.ai&sz=128 |
 | Ollama | https://ollama.com/ | https://www.google.com/s2/favicons?domain=ollama.com&sz=128 |
+| Rapid-MLX | https://rapidmlx.com/ | [Rapid-MLX Mac app mark](https://github.com/raullenchai/Rapid-MLX/blob/main/apps/rapid-mac/Sources/Rapid/Resources/Assets.xcassets/RapidLogo.imageset/RapidLogo.png) |
 | Cline | https://cline.bot/ | https://www.google.com/s2/favicons?domain=cline.bot&sz=128 |
 | MiniMax | https://www.minimax.io/ | https://www.google.com/s2/favicons?domain=minimax.io&sz=128 |
 | Meta AI | https://www.meta.ai/ | https://www.google.com/s2/favicons?domain=meta.ai&sz=128 |
