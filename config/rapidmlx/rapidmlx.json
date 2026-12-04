@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "providers": [
+    {
+      "id": "rapidmlx",
+      "displayName": "Rapid-MLX (Local)",
+      "kind": "openai-compatible",
+      "ownedBy": "rapidmlx",
+      "protocol": "openai",
+      "baseUrl": "http://127.0.0.1:8000/v1",
+      "baseUrlEnv": "MODEL_ROUTER_RAPIDMLX_BASE_URL",
+      "keyless": true,
+      "explicitSelection": true,
+      "planNote": "Runs on this machine. Start `rapid-mlx serve <model> --port 8000` before using these models."
+    }
+  ]
+}
