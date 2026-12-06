@@ -18,6 +18,7 @@ import {
   usesDeepSeekResponses,
 } from "../src/deepseek-responses.mjs";
 import { providerForModel } from "../src/model-registry.mjs";
+import { normalizeOpenAIRequest } from "../src/openai-adapters.mjs";
 
 test("native Responses is confined to the current direct DeepSeek Flash model", () => {
   const current = { provider: "deepseek", upstreamModel: "deepseek-flash" };
@@ -133,6 +134,22 @@ test("only unsupported custom tools require the function bridge", () => {
     [{ type: "custom_tool_call", name: "older_tool" }],
     { type: "custom", name: "exec" },
   ), ["exec", "older_tool"]);
+});
+
+test("native DeepSeek replays the paired goal result and the standalone active objective", () => {
+  const call = { type: "function_call", name: "create_goal", call_id: "create-1", arguments: "{}" };
+  const result = { type: "function_call_output", call_id: "create-1", output: '{"status":"active"}' };
+  const goal = { type: "function_call_output", namespace: "agent", name: "goal_objective", output: "Finish the offline check." };
+  const replay = (items) => normalizeOpenAIRequest({ model: MODEL, input: deepSeekResponsesInput(items) }).input;
+  const items = replay([call, result, goal]);
+  assert.deepEqual(items.slice(0, 2), replay([call, result]));
+  assert.equal(items[2].role, "user");
+  assert.equal(items[2].content[1].text, goal.output);
+  assert.deepEqual(deepSeekResponsesInput(items), items);
+  for (const other of [{ ...goal, namespace: "other" }, { ...goal, call_id: "" }, { ...goal, name: "goal_other" }]) {
+    assert.deepEqual(deepSeekResponsesInput([other]), [other]);
+  }
+  assert.equal(replay([call, { ...goal, call_id: call.call_id }])[1].type, "function_call_output");
 });
 
 test("native DeepSeek receives delegated tasks as supported user messages", () => {

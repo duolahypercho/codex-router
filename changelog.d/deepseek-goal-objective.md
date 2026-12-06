@@ -1,0 +1,1 @@
+- Preserve the active Codex goal when replaying a conversation through DeepSeek Flash so goal creation can continue on the next turn.

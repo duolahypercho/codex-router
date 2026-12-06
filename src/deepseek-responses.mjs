@@ -149,6 +149,18 @@ export function deepSeekResponsesInput(input) {
   // The task text is already recovered; expose Codex handoffs as ordinary
   // messages because the public endpoint does not understand agent_message.
   const mapped = agentMessagesAsUserMessages(input).flatMap((item) => {
+    // Codex appends the active objective after the actual goal tool result.
+    // It has no paired call and carries the user's goal across turns.
+    if (item?.type === "function_call_output" && item.namespace === "agent" &&
+      item.name === "goal_objective" && item.call_id == null && typeof item.output === "string") {
+      return [{
+        type: "message", role: "user",
+        content: [
+          { type: "input_text", text: "Current Codex goal objective:" },
+          { type: "input_text", text: item.output },
+        ],
+      }];
+    }
     if (item?.type !== "reasoning") return [item];
     let content = reasoningContent(item.content);
     if (!content.length) content = reasoningContent(item.summary);
