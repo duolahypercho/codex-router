@@ -202,6 +202,16 @@ function revisionExists(revision) {
   }
 }
 
+function revisionIsAncestor(ancestor, descendant) {
+  try {
+    git(["merge-base", "--is-ancestor", ancestor, descendant]);
+    return true;
+  } catch (error) {
+    if (error?.status === 1) return false;
+    throw error;
+  }
+}
+
 function restoreRevision(revision) {
   git(["switch", "--detach", revision], { inherit: true });
   installCurrentCheckout();
@@ -212,7 +222,12 @@ export function checkForUpdate() {
   git(["fetch", "--quiet", "origin", "main"]);
   const current = git(["rev-parse", "HEAD"]);
   const available = git(["rev-parse", "origin/main"]);
-  return { current, available, updateAvailable: current !== available };
+  return {
+    current,
+    available,
+    updateAvailable:
+      current !== available && !revisionIsAncestor(available, current),
+  };
 }
 
 export function installationNeedsRefresh(manifest, revision) {

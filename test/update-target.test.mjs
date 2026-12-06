@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
-import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -64,6 +64,65 @@ test("an update reinstalls a revision pulled outside the updater", () => {
     installationNeedsRefresh({ current: { commit: "new-revision" } }, "new-revision"),
     false,
   );
+});
+
+test("a locally-ahead checkout is not reported as a remote update", () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), "update-local-ahead-"));
+  const checkout = path.join(root, "checkout");
+  const remote = path.join(root, "origin.git");
+  const git = (cwd, args) =>
+    execFileSync("git", ["-C", cwd, ...args], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    }).trim();
+
+  try {
+    mkdirSync(checkout);
+    execFileSync("git", ["init", "--bare", remote], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    execFileSync("git", ["init", "-b", "main", checkout], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    git(checkout, ["config", "user.name", "Update Check Test"]);
+    git(checkout, ["config", "user.email", "update-check@example.invalid"]);
+    writeFileSync(path.join(checkout, "revision.txt"), "remote\n");
+    git(checkout, ["add", "revision.txt"]);
+    git(checkout, ["commit", "-m", "remote revision"]);
+    git(checkout, ["remote", "add", "origin", remote]);
+    git(checkout, ["push", "-u", "origin", "main"]);
+
+    writeFileSync(path.join(checkout, "revision.txt"), "local follow-up\n");
+    git(checkout, ["add", "revision.txt"]);
+    git(checkout, ["commit", "-m", "local follow-up"]);
+    const current = git(checkout, ["rev-parse", "HEAD"]);
+    const available = git(checkout, ["rev-parse", "HEAD^"]);
+
+    const result = spawnSync(
+      process.execPath,
+      [path.join(repoRoot, "src", "update.mjs"), "check"],
+      {
+        cwd: repoRoot,
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          CODEX_ROUTER_REPOSITORY_URL: remote,
+          CODEX_ROUTER_SOURCE_ROOT: checkout,
+          MODEL_ROUTER_REGISTRY: path.join(repoRoot, "config"),
+        },
+      },
+    );
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(JSON.parse(result.stdout), {
+      current,
+      available,
+      updateAvailable: false,
+    });
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("tray refresh is required when the checkout dist bundle exists", () => {
