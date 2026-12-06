@@ -1,0 +1,1 @@
+- Preserve native screenshot-history rejection retries after the bounded upstream error reader began returning a completeness marker; do not retry incomplete error bodies.
