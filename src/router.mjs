@@ -5235,10 +5235,10 @@ async function handleResponses(request, response, requestUrl) {
     if (!route && !compactV1 && !compactV2 && upstream.status === 400 &&
         imageBudget?.imageReferencesSeen > imageBudget?.imageReferencesDropped &&
         nothingRelayed(response)) {
-      let bodyText = await peekFailedBodyText(upstream, controller.signal);
+      let { bodyText, complete } = await peekFailedBodyText(upstream, controller.signal);
       for (let attempt = 1;
         attempt <= IMAGE_REJECTION_MAX_RETRIES &&
-        !controller.signal.aborted && nothingRelayed(response) &&
+        !controller.signal.aborted && nothingRelayed(response) && complete &&
         (isImagePayloadRejection({ status: upstream.status, bodyText }) ||
           bodyText.trim() === '{"detail":"Bad Request"}');
         attempt += 1) {
@@ -5262,7 +5262,9 @@ async function handleResponses(request, response, requestUrl) {
         });
         upstreamRetries = (upstreamRetries || 0) + 1;
         upstreamStatus = upstream.status;
-        bodyText = upstream.ok ? "" : await peekFailedBodyText(upstream, controller.signal);
+        ({ bodyText, complete } = upstream.ok
+          ? { bodyText: "", complete: false }
+          : await peekFailedBodyText(upstream, controller.signal));
       }
     }
     // Time until the upstream chain answered the request. Everything before
