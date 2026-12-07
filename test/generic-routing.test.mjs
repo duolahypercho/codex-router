@@ -711,6 +711,156 @@ test("Meta replaces a replayed empty function-call argument string, and only tha
   }
 });
 
+test("OpenCode Go Muse Spark 1.3 repairs empty Responses tool arguments on output and replay", async () => {
+  const directory = mkdtempSync(path.join(os.tmpdir(), "opencode-muse-empty-arguments-"));
+  const requests = [];
+  const upstream = await listen(async (request, response) => {
+    const body = await requestJson(request);
+    requests.push(body);
+    if (!body.stream) {
+      json(response, 200, {
+        id: `resp_muse_${requests.length}`,
+        object: "response",
+        status: "completed",
+        model: body.model,
+        output: [
+          { id: "call_json_empty", type: "function_call", call_id: "call_json_empty", name: "read", arguments: "" },
+          { id: "call_json_bad", type: "function_call", call_id: "call_json_bad", name: "read", arguments: "{invalid" },
+          {
+            id: "msg_muse_1",
+            type: "message",
+            role: "assistant",
+            status: "completed",
+            content: [{ type: "output_text", text: "ok", annotations: [] }],
+          },
+        ],
+      });
+      return;
+    }
+    const responseId = `resp_muse_${requests.length}`;
+    const call = {
+      id: "item_empty",
+      type: "function_call",
+      call_id: "call_empty",
+      name: "read",
+      arguments: "",
+    };
+    const events = [
+      { type: "response.created", response: { id: responseId } },
+      { type: "response.output_item.added", output_index: 0, item: { ...call, status: "in_progress" } },
+      {
+        type: "response.function_call_arguments.done",
+        output_index: 0,
+        item_id: call.id,
+        call_id: call.call_id,
+        arguments: "",
+      },
+      { type: "response.output_item.done", output_index: 0, item: { ...call, status: "completed" } },
+      {
+        type: "response.completed",
+        response: { id: responseId, status: "completed", output: [{ ...call, status: "completed" }] },
+      },
+    ];
+    response.writeHead(200, { "Content-Type": "text/event-stream; charset=utf-8" });
+    response.end(`${events.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join("")}data: [DONE]\n\n`);
+  });
+  const port = await openPort();
+  const child = runForwarder({
+    MODEL_ROUTER_API_PORT: String(port),
+    MODEL_ROUTER_STATE_DIR: path.join(directory, "state"),
+    OPENCODE_GO_BASE_URL: `http://127.0.0.1:${upstream.port}/v1`,
+    OPENCODE_API_KEY: "test-only-key",
+    MODEL_ROUTER_QUIET: "0",
+  });
+  const endpoint = `http://127.0.0.1:${port}/v1/responses`;
+  const museModel = "opencode-go-responses-muse-spark-1-3-contributor";
+  const controlModel = "opencode-go-responses-gpt-5-6-luna";
+  const send = async (model, body) => fetch(endpoint, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${INTERNAL_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ model: `responses/${model}`, ...body }),
+  });
+  try {
+    await waitForForwarder(port, child);
+    const streamed = await send(museModel, {
+      stream: true,
+      input: [{ type: "message", role: "user", content: [{ type: "input_text", text: "Use the tool." }] }],
+      tools: [{ type: "function", name: "read", parameters: { type: "object", properties: {} } }],
+    });
+    assert.equal(streamed.status, 200, child.testErrors());
+    const streamedEvents = (await streamed.text())
+      .split(/\r?\n\r?\n/)
+      .map((frame) => frame.split(/\r?\n/).find((line) => line.startsWith("data: "))?.slice(6))
+      .filter((data) => data && data !== "[DONE]")
+      .map((data) => JSON.parse(data));
+    assert.equal(
+      streamedEvents.find((event) => event.type === "response.function_call_arguments.done").arguments,
+      "{}",
+    );
+    assert.equal(
+      streamedEvents.find((event) => event.type === "response.output_item.done").item.arguments,
+      "{}",
+    );
+    assert.equal(
+      streamedEvents.find((event) => event.type === "response.completed").response.output[0].arguments,
+      "{}",
+    );
+
+    const replay = await send(museModel, {
+      stream: false,
+      input: [
+        { type: "message", role: "user", content: [{ type: "input_text", text: "Continue." }] },
+        { type: "function_call", call_id: "call_replay", name: "read", arguments: "" },
+        { type: "function_call_output", call_id: "call_replay", output: "done" },
+      ],
+    });
+    assert.equal(replay.status, 200, child.testErrors());
+    const replayOutput = await replay.json();
+    assert.deepEqual(
+      replayOutput.output.filter((item) => item.type === "function_call").map((item) => item.arguments),
+      ["{}", "{invalid"],
+    );
+    assert.equal(
+      requests[1].input.find((item) => item.type === "function_call").arguments,
+      "{}",
+    );
+
+    const control = await send(controlModel, {
+      stream: true,
+      input: [{ type: "message", role: "user", content: [{ type: "input_text", text: "Control." }] }],
+    });
+    assert.equal(control.status, 200, child.testErrors());
+    const controlEvents = (await control.text())
+      .split(/\r?\n\r?\n/)
+      .map((frame) => frame.split(/\r?\n/).find((line) => line.startsWith("data: "))?.slice(6))
+      .filter((data) => data && data !== "[DONE]")
+      .map((data) => JSON.parse(data));
+    assert.equal(
+      controlEvents.find((event) => event.type === "response.function_call_arguments.done").arguments,
+      "",
+    );
+
+    const controlReplay = await send(controlModel, {
+      stream: false,
+      input: [{ type: "function_call", call_id: "call_control", name: "read", arguments: "" }],
+    });
+    assert.equal(controlReplay.status, 200, child.testErrors());
+    const controlReplayOutput = await controlReplay.json();
+    assert.equal(
+      controlReplayOutput.output.find((item) => item.type === "function_call").arguments,
+      "",
+    );
+    assert.equal(
+      requests[3].input.find((item) => item.type === "function_call").arguments,
+      "",
+    );
+  } finally {
+    await stop(child);
+    await close(upstream.server);
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test("dashscope-reasoning folds onto the documented ladder and downgrades Qwen's forced tool choice", async () => {
   const directory = mkdtempSync(path.join(os.tmpdir(), "generic-dashscope-reasoning-"));
   const providersFile = path.join(directory, "generic-providers.json");

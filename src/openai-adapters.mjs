@@ -299,7 +299,23 @@ function normalizeResponsesRequest(payload) {
   return next;
 }
 
-function normalizeResponseBody(payload, flatToNative) {
+function isEmptyFunctionCallArguments(value) {
+  return value === undefined || value === null ||
+    (typeof value === "string" && value.trim() === "");
+}
+
+function normalizeFunctionCallItemArguments(item) {
+  return item?.type === "function_call" && isEmptyFunctionCallArguments(item.arguments)
+    ? { ...item, arguments: "{}" }
+    : item;
+}
+
+function normalizeFunctionCallOutput(output, enabled) {
+  if (!enabled || !Array.isArray(output)) return output;
+  return output.map(normalizeFunctionCallItemArguments);
+}
+
+function normalizeResponseBody(payload, flatToNative, options = {}) {
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
     throw upstreamResponseError("The upstream Responses response must be an object.");
   }
@@ -316,6 +332,16 @@ function normalizeResponseBody(payload, flatToNative) {
       }
       return item;
     });
+  }
+  next.output = normalizeFunctionCallOutput(
+    next.output,
+    options.normalizeEmptyFunctionCallArguments,
+  );
+  if (next.response && typeof next.response === "object" && !Array.isArray(next.response)) {
+    next.response.output = normalizeFunctionCallOutput(
+      next.response.output,
+      options.normalizeEmptyFunctionCallArguments,
+    );
   }
   
   return next;
@@ -362,10 +388,15 @@ function serializeFrame(frame, data = frame.data) {
   return `${lines.join("\n")}\n\n`;
 }
 
-function streamState({ pinResponseId = false, onInvalid } = {}) {
+function streamState({
+  pinResponseId = false,
+  onInvalid,
+  normalizeEmptyFunctionCallArguments = false,
+} = {}) {
   return {
     pinResponseId,
     onInvalid: typeof onInvalid === "function" ? onInvalid : undefined,
+    normalizeEmptyFunctionCallArguments,
     responseId: undefined,
     outputIndex: 0,
     itemIndexes: new Map(),
@@ -500,7 +531,11 @@ function normalizeResponsesEvent(frame, state, flatToNative) {
   // "unsupported call" on every Responses route that relays flattened names.
   if (data.type === "response.output_item.done") {
     const restoredDone = restoreFunctionCallNamespace(data.item, flatToNative);
-    if (restoredDone !== data.item) data.item = restoredDone;
+    let item = restoredDone;
+    if (state.normalizeEmptyFunctionCallArguments) {
+      item = normalizeFunctionCallItemArguments(item);
+    }
+    if (item !== data.item) data.item = item;
   }
   if (data.type === "response.function_call_arguments.delta" || data.type === "response.function_call_arguments.done") {
     const key = data.call_id || data.item_id;
@@ -518,6 +553,13 @@ function normalizeResponsesEvent(frame, state, flatToNative) {
       return invalidStream(state, "A Responses function call arguments event used the wrong output index.");
     }
     if (!validOutputIndex(data.output_index)) data.output_index = index;
+    if (
+      state.normalizeEmptyFunctionCallArguments &&
+      data.type === "response.function_call_arguments.done" &&
+      isEmptyFunctionCallArguments(data.arguments)
+    ) {
+      data.arguments = "{}";
+    }
   }
   if (data.type === "response.output_text.delta" && !validOutputIndex(data.output_index) && state.outputIndex > 0) {
     data.output_index = state.outputIndex - 1;
@@ -533,7 +575,17 @@ function normalizeResponsesEvent(frame, state, flatToNative) {
       data.response.output = data.response.output.map((item) =>
         restoreFunctionCallNamespace(item, flatToNative),
       );
+      data.response.output = normalizeFunctionCallOutput(
+        data.response.output,
+        state.normalizeEmptyFunctionCallArguments,
+      );
     }
+  }
+  if (Array.isArray(data.output)) {
+    data.output = normalizeFunctionCallOutput(
+      data.output,
+      state.normalizeEmptyFunctionCallArguments,
+    );
   }
   return serializeFrame(frame, data);
 }
