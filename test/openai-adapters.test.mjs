@@ -126,6 +126,52 @@ test("Responses input stays lossless and invalid tool lifecycle fails closed", (
   );
 });
 
+test("Codex app tool outputs without call IDs are preserved as labeled input messages", () => {
+  const output = normalizeOpenAIRequest({
+    model: "responses-model",
+    input: [
+      {
+        type: "function_call_output",
+        namespace: "agent",
+        name: "codex_apps_open_page",
+        output: "{\"page_id\":null}",
+      },
+    ],
+  });
+
+  assert.deepEqual(output.input, [{
+    type: "message",
+    role: "user",
+    content: [{
+      type: "input_text",
+      text: "Result from Codex app tool agent.codex_apps_open_page:\n{\"page_id\":null}",
+    }],
+  }]);
+  assert.throws(
+    () => normalizeOpenAIRequest({
+      model: "m",
+      input: [{
+        type: "function_call_output",
+        namespace: "agent",
+        name: "other_tool",
+        output: "missing id",
+      }],
+    }),
+    (error) => error.status === 400 && error.code === "invalid_responses_request",
+  );
+  assert.throws(
+    () => normalizeOpenAIRequest({
+      model: "m",
+      input: [{
+        type: "function_call_output",
+        namespace: "agent",
+        name: "codex_apps_open_page",
+      }],
+    }),
+    (error) => error.status === 400 && error.code === "invalid_responses_request",
+  );
+});
+
 test("Responses schema aliases keep their descriptive metadata", () => {
   const output = normalizeOpenAIRequest({
     model: "responses-model",

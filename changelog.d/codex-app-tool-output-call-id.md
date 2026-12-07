@@ -1,0 +1,1 @@
+- **Codex app tool results without call IDs no longer fail Responses requests.** The router passes their output to the model as labeled input text while keeping strict validation for other malformed function outputs.

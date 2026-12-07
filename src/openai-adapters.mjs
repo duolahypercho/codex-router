@@ -197,6 +197,38 @@ function chatMessagesToResponses(messages) {
   return messages.flatMap((message) => chatMessageToResponses(message));
 }
 
+function isCodexAgentContextToolOutputWithoutCallId(item) {
+  const supportedContextTool = item?.name === "goal_objective" ||
+    item?.name === "automation_run" ||
+    (typeof item?.name === "string" && /^codex_apps_[A-Za-z0-9_]+$/.test(item.name));
+  return item?.type === "function_call_output" &&
+    (typeof item.call_id !== "string" || !item.call_id) &&
+    item.namespace === "agent" &&
+    supportedContextTool &&
+    item.output !== undefined;
+}
+
+function codexAgentContextToolOutputToMessage(item) {
+  const output = typeof item.output === "string" ? item.output : JSON.stringify(item.output);
+  if (typeof output !== "string") {
+    throw adapterError("A Codex agent context output without call_id must be JSON-serializable.");
+  }
+  let source = `Codex app tool agent.${item.name}`;
+  if (item.name === "goal_objective") {
+    source = "Codex goal context agent.goal_objective";
+  } else if (item.name === "automation_run") {
+    source = "Codex automation context agent.automation_run";
+  }
+  return {
+    type: "message",
+    role: "user",
+    content: [{
+      type: "input_text",
+      text: `Result from ${source}:\n${output}`,
+    }],
+  };
+}
+
 function normalizeTool(tool) {
   if (!tool || typeof tool !== "object" || Array.isArray(tool)) return clone(tool);
   if (tool.type !== "function" || !tool.function) return clone(tool);
@@ -267,6 +299,9 @@ function normalizeResponsesRequest(payload) {
         (item.output === undefined ||
           (item.call_id !== undefined && (typeof item.call_id !== "string" || !item.call_id)))
       ) {
+        if (isCodexAgentContextToolOutputWithoutCallId(item)) {
+          return codexAgentContextToolOutputToMessage(item);
+        }
         throw adapterError("A function_call_output input item requires output and, when present, a valid call_id.");
       }
       return clone(item);
