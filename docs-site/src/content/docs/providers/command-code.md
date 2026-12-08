@@ -72,9 +72,12 @@ preserves Command Code's reported cached-token usage.
 
 Crux Alpha is a free stealth preview available on every Command Code plan,
 including Go, for up to 400 requests a day per account. It reads text and
-images and has a 1,048,576-token context window. The router compacts at 900,000
-tokens. The undisclosed provider may retain prompts and outputs for training, so
-keep sensitive work on a different route. The preview can change or end without
+images and has a 1,048,576-token context window. The router compacts at 850,000
+tokens. Command Code advertises the model on every plan, including Go. The
+router's Go-plan fallback is exercised through its existing RouteRefusal path,
+while the public Crux entry is documented only on Chat Completions. The
+undisclosed provider may retain prompts and outputs for training, so keep
+sensitive work on a different route. The preview can change or end without
 notice.
 
 Both entries are one selectable family that shares a single stored key;

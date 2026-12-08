@@ -58,7 +58,7 @@ test("Crux Alpha records the free preview's published id, window, and inputs", (
   assert.equal(model.listed, true);
   assert.equal(model.isFree, true);
   assert.equal(model.contextWindow, 1_048_576);
-  assert.equal(model.autoCompact, 900_000);
+  assert.equal(model.autoCompact, 850_000);
   assert.deepEqual(model.inputModalities, ["text", "image"]);
   assert.equal(model.defaultEffort, "high");
   assert.deepEqual(
@@ -99,17 +99,35 @@ test("Crux Alpha publishes its capabilities in the Codex catalog", () => {
   assert.equal(published.context_window, model.contextWindow);
   assert.equal(published.auto_compact_token_limit, model.autoCompact);
   assert.deepEqual(published.input_modalities, model.inputModalities);
+  assert.equal(published.default_reasoning_level, "high");
   assert.equal(published.multi_agent_version, "v1");
 });
 
 test("Crux Alpha forwards its exact upstream id through the Command Code route", async () => {
   const upstreamRequests = [];
+  let dailyLimit = false;
+  let planFallbackRequests = 0;
   const upstream = await mockServer(async (request, response) => {
+    if (request.url === "/alpha/generate") {
+      planFallbackRequests += 1;
+      request.resume();
+      json(response, 500, { error: { message: "unexpected plan fallback" } });
+      return;
+    }
     upstreamRequests.push({
       url: request.url,
       headers: request.headers,
       body: await bodyJson(request),
     });
+    if (dailyLimit) {
+      json(response, 429, {
+        error: {
+          type: "rate_limit_error",
+          message: "Daily limit reached: 400 requests per day",
+        },
+      });
+      return;
+    }
     json(response, 200, {
       id: "chatcmpl_crux_alpha",
       object: "chat.completion",
@@ -164,6 +182,29 @@ test("Crux Alpha forwards its exact upstream id through the Command Code route",
     // With no observed restriction, the router must not weaken the caller's
     // forced tool choice on this stealth route.
     assert.equal(upstreamRequests[0].body.tool_choice, "required");
+
+    dailyLimit = true;
+    const limited = await fetch(
+      `http://127.0.0.1:${forwarderPort}/v1/chat/completions`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${INTERNAL_KEY}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: "commandcode-crux-alpha",
+          messages: [{ role: "user", content: "after the daily limit" }],
+        }),
+      },
+    );
+    assert.equal(limited.status, 429);
+    assert.match((await limited.json()).error.message, /daily limit|rate limit|quota|usage/i);
+    // A daily free-tier refusal answers once. It is neither replayed nor
+    // mistaken for the Go-plan entitlement refusal, which has its own 403 and
+    // its own coding-plan transport.
+    assert.equal(upstreamRequests.length, 2);
+    assert.equal(planFallbackRequests, 0);
   } finally {
     if (forwarder.exitCode === null && forwarder.signalCode === null) {
       forwarder.kill("SIGTERM");
