@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "models": [
+    {
+      "slug": "commandcode/crux-alpha",
+      "gatewayModel": "commandcode-crux-alpha",
+      "upstreamModel": "stealth/crux-alpha:free",
+      "provider": "commandcode",
+      "listed": true,
+      "displayName": "Crux Alpha (Command Code)",
+      "description": "Crux Alpha through the Command Code Provider API, free while the stealth preview lasts. Reads text and images. The undisclosed provider may retain prompts and outputs for training.",
+      "priority": 105,
+      "defaultEffort": "high",
+      "reasoningLevels": [
+        {
+          "effort": "high",
+          "description": "Deep reasoning"
+        }
+      ],
+      "contextWindow": 1048576,
+      "autoCompact": 850000,
+      "inputModalities": [
+        "text",
+        "image"
+      ],
+      "isFree": true,
+      "compHash": "commandcode-crux-alpha-v1"
+    }
+  ]
+}
