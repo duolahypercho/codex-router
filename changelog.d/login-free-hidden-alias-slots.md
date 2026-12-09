@@ -1,0 +1,1 @@
+- **Login-free native slots no longer resurrect picker-hidden models.** Alias assignment now skips models hidden in the picker, so a withdrawn route the operator already hid cannot occupy a GPT slot and fail its first turn with a provider 400; the slot falls to the next visible model.

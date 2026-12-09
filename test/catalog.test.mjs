@@ -924,6 +924,32 @@ test("login-free catalog assigns slots to models of credentialed providers", () 
   });
 });
 
+test("login-free catalog does not resurrect picker-hidden models under native slugs", () => {
+  const visible = {
+    ...grok,
+    slug: "kimi-oauth/k3",
+    displayName: "Kimi K3 (OAuth)",
+    priority: 2,
+    compHash: "kimi-oauth-k3-v1",
+  };
+  // grok (priority 1) would take the only slot by order, but the operator hid
+  // it in the picker. A hidden route may have been withdrawn upstream since,
+  // so the slot must fall to the next visible model instead of resurrecting
+  // the hidden one under the native slug; the hidden entry itself stays in
+  // the catalog body under its own slug.
+  const { models, aliases } = buildLoginFreeCatalog(
+    { models: [template] },
+    [grok, visible],
+    { hiddenModels: new Set(["grok-oauth/grok-4.5"]) },
+  );
+  assert.deepEqual(aliases, { "gpt-5.5": "kimi-oauth/k3" });
+  const bySlug = new Map(models.map((model) => [model.slug, model]));
+  assert.equal(bySlug.get("gpt-5.5").display_name, "Kimi K3 (OAuth)");
+  assert.equal(bySlug.get("gpt-5.5").visibility, "list");
+  assert.equal(bySlug.get("kimi-oauth/k3").visibility, "hide");
+  assert.ok(bySlug.has("grok-oauth/grok-4.5"));
+});
+
 test("effort vocabulary follows the installed codex build's enum history", () => {
   // max and ultra joined the enum in 0.143.0.
   const legacy = codexEffortVocabulary("codex-cli 0.142.5");
