@@ -221,6 +221,38 @@ export function uniformProviderFamilyRequestProfile(models, providerIds) {
   return observed ? inherited : undefined;
 }
 
+// The same rule lends two wire-compatibility traits. A curated model must not
+// default to a capability its provider's endpoint already refused on every
+// checked-in route: Meta's Responses endpoint rejects `custom` tools and
+// recursive tool schemas, and every checked-in Meta route declares both
+// repairs, so a curated Meta model that omitted them 400'd on its first turn
+// (muse-ember-1.1: `custom` tools are not supported). One route missing the
+// field, or two routes disagreeing, withholds the trait for the family.
+function uniformProviderFamilyField(models, providerIds, field) {
+  const family = new Set(providerIds);
+  let inherited;
+  let observed = false;
+  for (const model of models) {
+    if (!family.has(model.provider)) continue;
+    observed = true;
+    const value = model[field];
+    if (value === undefined) return undefined;
+    if (inherited === undefined) inherited = value;
+    else if (value !== inherited) return undefined;
+  }
+  return observed ? inherited : undefined;
+}
+
+export function uniformProviderFamilySupportsApplyPatchTool(models, providerIds) {
+  const value = uniformProviderFamilyField(models, providerIds, "supportsApplyPatchTool");
+  return typeof value === "boolean" ? value : undefined;
+}
+
+export function uniformProviderFamilyToolSchemaRecursion(models, providerIds) {
+  const value = uniformProviderFamilyField(models, providerIds, "toolSchemaRecursion");
+  return typeof value === "string" ? value : undefined;
+}
+
 export function planCuration({ mine, chosen, removals, interactive }) {
   const removalSet = new Set(removals);
   const kept = mine.filter((model) => !removalSet.has(model.upstreamModel));
@@ -309,6 +341,24 @@ export function normalizeCurationModels(models, providerId) {
     // preserving any different non-empty profile they selected themselves.
     const documentedProfile = curatedModelRequestProfile(providerId, model.upstreamModel);
     const upgradeProfile = Boolean(documentedProfile) && !routed.requestProfile;
+    // The same wire-compatibility repair for family-uniform tool traits: a
+    // curated entry stored before its family proved the trait (or by a build
+    // that never lent it) is missing a field its endpoint enforces, so add
+    // the uniform value whenever the entry has none, preserving an explicit
+    // choice either way.
+    const familyProviderIds = curationProviderIds(providerId);
+    const inheritedSupportsApplyPatchTool = providerId === "opencode-free"
+      ? undefined
+      : uniformProviderFamilySupportsApplyPatchTool(CHECKED_IN_MODELS, familyProviderIds);
+    const inheritedToolSchemaRecursion = providerId === "opencode-free"
+      ? undefined
+      : uniformProviderFamilyToolSchemaRecursion(CHECKED_IN_MODELS, familyProviderIds);
+    const upgradeSupportsApplyPatchTool =
+      inheritedSupportsApplyPatchTool !== undefined &&
+      routed.supportsApplyPatchTool === undefined;
+    const upgradeToolSchemaRecursion =
+      inheritedToolSchemaRecursion !== undefined &&
+      routed.toolSchemaRecursion === undefined;
     // The stock description says the entry carries conservative defaults, so
     // it stops being true the moment any of them is upgraded. Replace it with
     // the sourcing note only while it is still the untouched stock string;
@@ -321,12 +371,19 @@ export function normalizeCurationModels(models, providerId) {
       // string naming the provider it was curated under, so accept either.
       (routed.description === defaultUserModelDescription(routed.provider) ||
         routed.description === defaultUserModelDescription(model.provider));
-    const sized = upgradeSizing || upgradeEfforts || upgradeProfile
+    const sized = upgradeSizing || upgradeEfforts || upgradeProfile ||
+      upgradeSupportsApplyPatchTool || upgradeToolSchemaRecursion
       ? {
           ...routed,
           ...(upgradeSizing ? documented : {}),
           ...(upgradeEfforts ? efforts : {}),
           ...(upgradeProfile ? { requestProfile: documentedProfile } : {}),
+          ...(upgradeSupportsApplyPatchTool
+            ? { supportsApplyPatchTool: inheritedSupportsApplyPatchTool }
+            : {}),
+          ...(upgradeToolSchemaRecursion
+            ? { toolSchemaRecursion: inheritedToolSchemaRecursion }
+            : {}),
           ...(upgradeDescription ? { description: documentedDescription } : {}),
         }
       : routed;
@@ -528,6 +585,15 @@ async function main() {
   const inheritedProfile = providerId === "opencode-free"
     ? undefined
     : uniformProviderFamilyRequestProfile(CHECKED_IN_MODELS, familyProviderIds);
+  // Family-uniform tool traits lend the same way the profile does: every
+  // checked-in Meta route rejects custom tools and recursive schemas, so a
+  // curated Meta model inherits both repairs instead of 400ing on turn one.
+  const inheritedSupportsApplyPatchTool = providerId === "opencode-free"
+    ? undefined
+    : uniformProviderFamilySupportsApplyPatchTool(CHECKED_IN_MODELS, familyProviderIds);
+  const inheritedToolSchemaRecursion = providerId === "opencode-free"
+    ? undefined
+    : uniformProviderFamilyToolSchemaRecursion(CHECKED_IN_MODELS, familyProviderIds);
 
   // Which models exist is decided by the provider's own /v1/models endpoint.
   // Metadata comes from that catalog, the interactive user, or the narrow
@@ -539,6 +605,12 @@ async function main() {
     const metadata = {
       ...(flagEfforts || {}),
       ...(discovery.free?.includes(id) ? { isFree: true } : {}),
+      ...(inheritedSupportsApplyPatchTool !== undefined
+        ? { supportsApplyPatchTool: inheritedSupportsApplyPatchTool }
+        : {}),
+      ...(inheritedToolSchemaRecursion !== undefined
+        ? { toolSchemaRecursion: inheritedToolSchemaRecursion }
+        : {}),
     };
     // The served catalog value wins when present. OpenCode's exact documented
     // free-model size is the fallback for its id-only Zen catalog; every other

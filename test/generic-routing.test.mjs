@@ -570,13 +570,14 @@ test("forwarder preserves types only for curated Moonshot flattening", async () 
   }
 });
 
-test("direct Meta Muse Spark 1.3 Contributor flattens recursive tool schemas", async () => {
+test("direct Meta Muse Spark routes flatten recursive tool schemas", async () => {
   // Issue #792: Meta's direct Responses endpoint answers a Codex turn carrying
   // a self-referencing tool schema with HTTP 400
   // `Recursive JSON schemas are not currently supported` before inference,
-  // losing the whole turn downstream of the gateway. The live-verified
-  // 1.3-contributor route must break only the cycle-closing edge; the
-  // same-provider 1.3 route keeps its schema byte-identical as the control.
+  // losing the whole turn downstream of the gateway. 1.3-contributor was
+  // verified first; 1.1, 1.2, 1.2-contributor, and 1.3 proved the identical
+  // rejection on 2026-12-09, so every checked-in Meta Muse route must break
+  // only the cycle-closing edge.
   const directory = mkdtempSync(path.join(os.tmpdir(), "meta-recursive-schema-"));
   const bodies = [];
   const upstream = await listen(async (request, response) => {
@@ -622,20 +623,20 @@ test("direct Meta Muse Spark 1.3 Contributor flattens recursive tool schemas", a
     await waitForForwarder(port, child);
     const flattened = await send("meta-muse-spark-1-3-contributor");
     assert.equal(flattened.output[0].content[0].text, "ok");
-    const control = await send("meta-muse-spark-1-3");
-    assert.equal(control.output[0].content[0].text, "ok");
+    const alsoFlattened = await send("meta-muse-spark-1-3");
+    assert.equal(alsoFlattened.output[0].content[0].text, "ok");
     assert.equal(bodies.length, 2);
     assert.ok(bodies.every((entry) => entry.url === "/v1/responses"));
     assert.equal(bodies[0].body.model, "muse-spark-1.3-contributor");
     assert.equal(bodies[1].body.model, "muse-spark-1.3");
-    // The cycle-closing recursive edge is blanked on the verified route...
+    // The cycle-closing recursive edge is blanked on both verified routes...
     const repaired = bodies[0].body.tools[0].parameters;
     assert.deepEqual(repaired.$defs.Node.properties.child, {});
     // ...while every acyclic edge and the declared type survive...
     assert.deepEqual(repaired.properties.root, { $ref: "#/$defs/Node" });
     assert.equal(repaired.$defs.Node.type, "object");
-    // ...and the control route keeps its schema byte-identical.
-    assert.deepEqual(bodies[1].body.tools[0].parameters, schema);
+    // ...and the newly verified sibling flattens identically.
+    assert.deepEqual(bodies[1].body.tools[0].parameters, repaired);
   } finally {
     await stop(child);
     await close(upstream.server);

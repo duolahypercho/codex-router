@@ -73,6 +73,7 @@ const METADATA_FIELDS = new Set([
   "goalContinuationGuard",
   "isFree",
   "toolSchemaRecursion",
+  "supportsApplyPatchTool",
   "supportedEndpoints",
   "reasoningTagPolicy",
   "openCodeGoProtocol",

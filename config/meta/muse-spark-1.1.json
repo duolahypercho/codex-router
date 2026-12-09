@@ -40,7 +40,8 @@
         "image"
       ],
       "supportsApplyPatchTool": false,
-      "compHash": "meta-muse-spark-1-1-v2"
+      "compHash": "meta-muse-spark-1-1-v2",
+      "toolSchemaRecursion": "flatten"
     }
   ]
 }
