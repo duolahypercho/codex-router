@@ -18,6 +18,7 @@ often for the repository to pin and live-verify individual entries:
 | Fireworks AI | `fireworks` | `https://api.fireworks.ai/inference/v1` |
 | Cerebras | `cerebras` | `https://api.cerebras.ai/v1` |
 | Mistral AI | `mistral` | `https://api.mistral.ai/v1` |
+| IteraCompute | `iteracompute` | `https://api.iteracompute.com/v1` |
 | NVIDIA NIM | `nvidia-nim` | `https://integrate.api.nvidia.com/v1` |
 | Obscurify.ai | `obscurify` | `https://obscurify.ai/v1` |
 | SiliconFlow | `siliconflow` | `https://api.siliconflow.cn/v1` |
