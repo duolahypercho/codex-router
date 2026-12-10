@@ -33,7 +33,9 @@ test("DeepSeek V4.1 Flash on opencode Go uses the renamed Chat Completions id", 
   assert.equal(model.upstreamModel, "deepseek-v4.1-flash");
   assert.equal(model.listed, true);
   assert.equal(model.requestProfile, "auto-tool-choice");
-  assert.deepEqual(model.reasoningLevels.map(({ effort }) => effort), ["low", "high", "max"]);
+  // xhigh is advertised because the live route accepts it (verified by probe)
+  // and the forwarder maps it to max; Dec 2026 runs scored 30/30 at xhigh.
+  assert.deepEqual(model.reasoningLevels.map(({ effort }) => effort), ["low", "high", "xhigh", "max"]);
   assert.equal(model.contextWindow, 1_000_000);
   assert.ok(model.contextWindow - model.autoCompact >= MAX_EFFORT_DEFAULT_OUTPUT);
   assert.deepEqual(model.inputModalities, ["text", "image"]);
