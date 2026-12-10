@@ -1,0 +1,1 @@
+- **Control Center skips outdated Node.js installations.** Desktop commands use an available Node.js 22.19.0 or newer when the first runtime on the search path is too old.
