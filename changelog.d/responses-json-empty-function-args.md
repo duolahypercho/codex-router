@@ -1,0 +1,1 @@
+- **The empty-function-call-arguments repair now applies on non-streaming Responses routes too.** The JSON response transform dropped the `normalizeEmptyFunctionCallArguments` option the forwarder passed it, silently skipping the repair off the streaming path; it now forwards options to response-body normalization.

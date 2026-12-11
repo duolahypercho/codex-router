@@ -1,0 +1,1 @@
+- OpenCode Go Muse Spark 1.3 Contributor requests no longer send the unsupported `output.encrypted_content` include field.

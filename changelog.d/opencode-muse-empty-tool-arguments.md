@@ -1,0 +1,1 @@
+- **OpenCode Go Muse Spark 1.3 Contributor can call tools with no arguments.** Empty completed Responses arguments are normalized to `{}` on the streamed or JSON response and on replay, preventing Codex parse failures and the provider's strict-JSON replay rejection. Nonempty argument text and other OpenCode Responses models are unchanged.

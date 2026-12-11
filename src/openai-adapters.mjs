@@ -197,6 +197,38 @@ function chatMessagesToResponses(messages) {
   return messages.flatMap((message) => chatMessageToResponses(message));
 }
 
+function isCodexAgentContextToolOutputWithoutCallId(item) {
+  const supportedContextTool = item?.name === "goal_objective" ||
+    item?.name === "automation_run" ||
+    (typeof item?.name === "string" && /^codex_apps_[A-Za-z0-9_]+$/.test(item.name));
+  return item?.type === "function_call_output" &&
+    (typeof item.call_id !== "string" || !item.call_id) &&
+    item.namespace === "agent" &&
+    supportedContextTool &&
+    item.output !== undefined;
+}
+
+function codexAgentContextToolOutputToMessage(item) {
+  const output = typeof item.output === "string" ? item.output : JSON.stringify(item.output);
+  if (typeof output !== "string") {
+    throw adapterError("A Codex agent context output without call_id must be JSON-serializable.");
+  }
+  let source = `Codex app tool agent.${item.name}`;
+  if (item.name === "goal_objective") {
+    source = "Codex goal context agent.goal_objective";
+  } else if (item.name === "automation_run") {
+    source = "Codex automation context agent.automation_run";
+  }
+  return {
+    type: "message",
+    role: "user",
+    content: [{
+      type: "input_text",
+      text: `Result from ${source}:\n${output}`,
+    }],
+  };
+}
+
 function normalizeTool(tool) {
   if (!tool || typeof tool !== "object" || Array.isArray(tool)) return clone(tool);
   if (tool.type !== "function" || !tool.function) return clone(tool);
@@ -262,6 +294,9 @@ function normalizeResponsesRequest(payload) {
       ) {
         throw adapterError("A function_call input item requires call_id and name.");
       }
+      if (isCodexAgentContextToolOutputWithoutCallId(item)) {
+        return codexAgentContextToolOutputToMessage(item);
+      }
       if (
         item.type === "function_call_output" &&
         (item.output === undefined ||
@@ -299,7 +334,23 @@ function normalizeResponsesRequest(payload) {
   return next;
 }
 
-function normalizeResponseBody(payload, flatToNative) {
+function isEmptyFunctionCallArguments(value) {
+  return value === undefined || value === null ||
+    (typeof value === "string" && value.trim() === "");
+}
+
+function normalizeFunctionCallItemArguments(item) {
+  return item?.type === "function_call" && isEmptyFunctionCallArguments(item.arguments)
+    ? { ...item, arguments: "{}" }
+    : item;
+}
+
+function normalizeFunctionCallOutput(output, enabled) {
+  if (!enabled || !Array.isArray(output)) return output;
+  return output.map(normalizeFunctionCallItemArguments);
+}
+
+function normalizeResponseBody(payload, flatToNative, options = {}) {
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
     throw upstreamResponseError("The upstream Responses response must be an object.");
   }
@@ -316,6 +367,16 @@ function normalizeResponseBody(payload, flatToNative) {
       }
       return item;
     });
+  }
+  next.output = normalizeFunctionCallOutput(
+    next.output,
+    options.normalizeEmptyFunctionCallArguments,
+  );
+  if (next.response && typeof next.response === "object" && !Array.isArray(next.response)) {
+    next.response.output = normalizeFunctionCallOutput(
+      next.response.output,
+      options.normalizeEmptyFunctionCallArguments,
+    );
   }
   
   return next;
@@ -362,10 +423,15 @@ function serializeFrame(frame, data = frame.data) {
   return `${lines.join("\n")}\n\n`;
 }
 
-function streamState({ pinResponseId = false, onInvalid } = {}) {
+function streamState({
+  pinResponseId = false,
+  onInvalid,
+  normalizeEmptyFunctionCallArguments = false,
+} = {}) {
   return {
     pinResponseId,
     onInvalid: typeof onInvalid === "function" ? onInvalid : undefined,
+    normalizeEmptyFunctionCallArguments,
     responseId: undefined,
     outputIndex: 0,
     itemIndexes: new Map(),
@@ -500,7 +566,11 @@ function normalizeResponsesEvent(frame, state, flatToNative) {
   // "unsupported call" on every Responses route that relays flattened names.
   if (data.type === "response.output_item.done") {
     const restoredDone = restoreFunctionCallNamespace(data.item, flatToNative);
-    if (restoredDone !== data.item) data.item = restoredDone;
+    let item = restoredDone;
+    if (state.normalizeEmptyFunctionCallArguments) {
+      item = normalizeFunctionCallItemArguments(item);
+    }
+    if (item !== data.item) data.item = item;
   }
   if (data.type === "response.function_call_arguments.delta" || data.type === "response.function_call_arguments.done") {
     const key = data.call_id || data.item_id;
@@ -518,6 +588,13 @@ function normalizeResponsesEvent(frame, state, flatToNative) {
       return invalidStream(state, "A Responses function call arguments event used the wrong output index.");
     }
     if (!validOutputIndex(data.output_index)) data.output_index = index;
+    if (
+      state.normalizeEmptyFunctionCallArguments &&
+      data.type === "response.function_call_arguments.done" &&
+      isEmptyFunctionCallArguments(data.arguments)
+    ) {
+      data.arguments = "{}";
+    }
   }
   if (data.type === "response.output_text.delta" && !validOutputIndex(data.output_index) && state.outputIndex > 0) {
     data.output_index = state.outputIndex - 1;
@@ -533,7 +610,17 @@ function normalizeResponsesEvent(frame, state, flatToNative) {
       data.response.output = data.response.output.map((item) =>
         restoreFunctionCallNamespace(item, flatToNative),
       );
+      data.response.output = normalizeFunctionCallOutput(
+        data.response.output,
+        state.normalizeEmptyFunctionCallArguments,
+      );
     }
+  }
+  if (Array.isArray(data.output)) {
+    data.output = normalizeFunctionCallOutput(
+      data.output,
+      state.normalizeEmptyFunctionCallArguments,
+    );
   }
   return serializeFrame(frame, data);
 }
@@ -590,7 +677,7 @@ export function createResponsesStreamTransform(flatToNative = new Map(), options
   });
 }
 
-export function createResponsesJsonTransform(flatToNative = new Map()) {
+export function createResponsesJsonTransform(flatToNative = new Map(), options = {}) {
   let body = "";
   const decoder = new StringDecoder("utf8");
   return new Transform({
@@ -610,7 +697,7 @@ export function createResponsesJsonTransform(flatToNative = new Map()) {
         return;
       }
       try {
-        this.push(JSON.stringify(normalizeResponseBody(parsed, flatToNative)));
+        this.push(JSON.stringify(normalizeResponseBody(parsed, flatToNative, options)));
       } catch (error) {
         callback(error);
         return;

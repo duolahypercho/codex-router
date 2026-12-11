@@ -46,6 +46,7 @@
         "image"
       ],
       "supportsApplyPatchTool": false,
+      "toolSchemaRecursion": "flatten",
       "requestProfile": "auto-tool-choice",
       "compHash": "meta-muse-ember-1-0-v1",
       "maxOutputTokens": 524288

@@ -1,0 +1,1 @@
+- **Meta Muse Wonder and Ember routes flatten recursive tool schemas.** `meta/muse-wonder-1.0` and `meta/muse-ember-1.0` use the same Meta endpoint verified to reject recursive schemas, so they opt into the cycle-closing-edge repair like every other checked-in Meta route — which also keeps Meta's family tool traits uniform for curation inheritance.

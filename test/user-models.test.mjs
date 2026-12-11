@@ -166,6 +166,17 @@ test("userModelEntry omits requestProfile when the provider has none", () => {
   assert.equal(entry.requestProfile, undefined);
 });
 
+test("userModelEntry carries a metadata supportsApplyPatchTool flag", () => {
+  const entry = userModelEntry({
+    providerId: "meta",
+    upstreamId: "muse-ember-1.1",
+    priority: 100,
+    metadata: { supportsApplyPatchTool: false, toolSchemaRecursion: "flatten" },
+  });
+  assert.equal(entry.supportsApplyPatchTool, false);
+  assert.equal(entry.toolSchemaRecursion, "flatten");
+});
+
 test("user models round-trip through the protected state file", () => {
   const entries = [
     userModelEntry({ providerId: "deepseek", upstreamId: "deepseek-vl-test", priority: 100 }),

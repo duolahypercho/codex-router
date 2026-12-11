@@ -8,7 +8,7 @@
       "provider": "opencode-go",
       "listed": true,
       "displayName": "DeepSeek V4.1 Flash (opencode Go)",
-      "description": "DeepSeek V4.1 Flash through the opencode Go subscription; image understanding, tool calls, and low/high/max reasoning over the Chat Completions route documented by OpenCode.",
+      "description": "DeepSeek V4.1 Flash through the opencode Go subscription; image understanding, tool calls, and low/high/max reasoning over the Chat Completions route documented by OpenCode, plus xhigh accepted as a max alias.",
       "priority": 39,
       "defaultEffort": "high",
       "reasoningLevels": [
@@ -19,6 +19,10 @@
         {
           "effort": "high",
           "description": "Deep reasoning"
+        },
+        {
+          "effort": "xhigh",
+          "description": "Extended reasoning"
         },
         {
           "effort": "max",
@@ -32,7 +36,7 @@
         "image"
       ],
       "requestProfile": "auto-tool-choice",
-      "compHash": "opencode-go-deepseek-v4-1-flash-v1"
+      "compHash": "opencode-go-deepseek-v4-1-flash-v2"
     }
   ]
 }

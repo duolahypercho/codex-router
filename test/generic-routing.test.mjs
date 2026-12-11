@@ -570,13 +570,14 @@ test("forwarder preserves types only for curated Moonshot flattening", async () 
   }
 });
 
-test("direct Meta Muse Spark 1.3 Contributor flattens recursive tool schemas", async () => {
+test("direct Meta Muse Spark routes flatten recursive tool schemas", async () => {
   // Issue #792: Meta's direct Responses endpoint answers a Codex turn carrying
   // a self-referencing tool schema with HTTP 400
   // `Recursive JSON schemas are not currently supported` before inference,
-  // losing the whole turn downstream of the gateway. The live-verified
-  // 1.3-contributor route must break only the cycle-closing edge; the
-  // same-provider 1.3 route keeps its schema byte-identical as the control.
+  // losing the whole turn downstream of the gateway. 1.3-contributor was
+  // verified first; 1.1, 1.2, 1.2-contributor, and 1.3 proved the identical
+  // rejection on 2026-12-09, so every checked-in Meta Muse route must break
+  // only the cycle-closing edge.
   const directory = mkdtempSync(path.join(os.tmpdir(), "meta-recursive-schema-"));
   const bodies = [];
   const upstream = await listen(async (request, response) => {
@@ -622,20 +623,20 @@ test("direct Meta Muse Spark 1.3 Contributor flattens recursive tool schemas", a
     await waitForForwarder(port, child);
     const flattened = await send("meta-muse-spark-1-3-contributor");
     assert.equal(flattened.output[0].content[0].text, "ok");
-    const control = await send("meta-muse-spark-1-3");
-    assert.equal(control.output[0].content[0].text, "ok");
+    const alsoFlattened = await send("meta-muse-spark-1-3");
+    assert.equal(alsoFlattened.output[0].content[0].text, "ok");
     assert.equal(bodies.length, 2);
     assert.ok(bodies.every((entry) => entry.url === "/v1/responses"));
     assert.equal(bodies[0].body.model, "muse-spark-1.3-contributor");
     assert.equal(bodies[1].body.model, "muse-spark-1.3");
-    // The cycle-closing recursive edge is blanked on the verified route...
+    // The cycle-closing recursive edge is blanked on both verified routes...
     const repaired = bodies[0].body.tools[0].parameters;
     assert.deepEqual(repaired.$defs.Node.properties.child, {});
     // ...while every acyclic edge and the declared type survive...
     assert.deepEqual(repaired.properties.root, { $ref: "#/$defs/Node" });
     assert.equal(repaired.$defs.Node.type, "object");
-    // ...and the control route keeps its schema byte-identical.
-    assert.deepEqual(bodies[1].body.tools[0].parameters, schema);
+    // ...and the newly verified sibling flattens identically.
+    assert.deepEqual(bodies[1].body.tools[0].parameters, repaired);
   } finally {
     await stop(child);
     await close(upstream.server);
@@ -704,6 +705,156 @@ test("Meta replaces a replayed empty function-call argument string, and only tha
     // An unparseable non-empty string is a different failure: left as it came.
     assert.equal(sentCall(2).arguments, '{"pattern":"x",');
     assert.equal(sentCall(3).arguments, '{"pattern":"x"}');
+  } finally {
+    await stop(child);
+    await close(upstream.server);
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("OpenCode Go Muse Spark 1.3 repairs empty Responses tool arguments on output and replay", async () => {
+  const directory = mkdtempSync(path.join(os.tmpdir(), "opencode-muse-empty-arguments-"));
+  const requests = [];
+  const upstream = await listen(async (request, response) => {
+    const body = await requestJson(request);
+    requests.push(body);
+    if (!body.stream) {
+      json(response, 200, {
+        id: `resp_muse_${requests.length}`,
+        object: "response",
+        status: "completed",
+        model: body.model,
+        output: [
+          { id: "call_json_empty", type: "function_call", call_id: "call_json_empty", name: "read", arguments: "" },
+          { id: "call_json_bad", type: "function_call", call_id: "call_json_bad", name: "read", arguments: "{invalid" },
+          {
+            id: "msg_muse_1",
+            type: "message",
+            role: "assistant",
+            status: "completed",
+            content: [{ type: "output_text", text: "ok", annotations: [] }],
+          },
+        ],
+      });
+      return;
+    }
+    const responseId = `resp_muse_${requests.length}`;
+    const call = {
+      id: "item_empty",
+      type: "function_call",
+      call_id: "call_empty",
+      name: "read",
+      arguments: "",
+    };
+    const events = [
+      { type: "response.created", response: { id: responseId } },
+      { type: "response.output_item.added", output_index: 0, item: { ...call, status: "in_progress" } },
+      {
+        type: "response.function_call_arguments.done",
+        output_index: 0,
+        item_id: call.id,
+        call_id: call.call_id,
+        arguments: "",
+      },
+      { type: "response.output_item.done", output_index: 0, item: { ...call, status: "completed" } },
+      {
+        type: "response.completed",
+        response: { id: responseId, status: "completed", output: [{ ...call, status: "completed" }] },
+      },
+    ];
+    response.writeHead(200, { "Content-Type": "text/event-stream; charset=utf-8" });
+    response.end(`${events.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join("")}data: [DONE]\n\n`);
+  });
+  const port = await openPort();
+  const child = runForwarder({
+    MODEL_ROUTER_API_PORT: String(port),
+    MODEL_ROUTER_STATE_DIR: path.join(directory, "state"),
+    OPENCODE_GO_BASE_URL: `http://127.0.0.1:${upstream.port}/v1`,
+    OPENCODE_API_KEY: "test-only-key",
+    MODEL_ROUTER_QUIET: "0",
+  });
+  const endpoint = `http://127.0.0.1:${port}/v1/responses`;
+  const museModel = "opencode-go-responses-muse-spark-1-3-contributor";
+  const controlModel = "opencode-go-responses-gpt-5-6-luna";
+  const send = async (model, body) => fetch(endpoint, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${INTERNAL_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ model: `responses/${model}`, ...body }),
+  });
+  try {
+    await waitForForwarder(port, child);
+    const streamed = await send(museModel, {
+      stream: true,
+      input: [{ type: "message", role: "user", content: [{ type: "input_text", text: "Use the tool." }] }],
+      tools: [{ type: "function", name: "read", parameters: { type: "object", properties: {} } }],
+    });
+    assert.equal(streamed.status, 200, child.testErrors());
+    const streamedEvents = (await streamed.text())
+      .split(/\r?\n\r?\n/)
+      .map((frame) => frame.split(/\r?\n/).find((line) => line.startsWith("data: "))?.slice(6))
+      .filter((data) => data && data !== "[DONE]")
+      .map((data) => JSON.parse(data));
+    assert.equal(
+      streamedEvents.find((event) => event.type === "response.function_call_arguments.done").arguments,
+      "{}",
+    );
+    assert.equal(
+      streamedEvents.find((event) => event.type === "response.output_item.done").item.arguments,
+      "{}",
+    );
+    assert.equal(
+      streamedEvents.find((event) => event.type === "response.completed").response.output[0].arguments,
+      "{}",
+    );
+
+    const replay = await send(museModel, {
+      stream: false,
+      input: [
+        { type: "message", role: "user", content: [{ type: "input_text", text: "Continue." }] },
+        { type: "function_call", call_id: "call_replay", name: "read", arguments: "" },
+        { type: "function_call_output", call_id: "call_replay", output: "done" },
+      ],
+    });
+    assert.equal(replay.status, 200, child.testErrors());
+    const replayOutput = await replay.json();
+    assert.deepEqual(
+      replayOutput.output.filter((item) => item.type === "function_call").map((item) => item.arguments),
+      ["{}", "{invalid"],
+    );
+    assert.equal(
+      requests[1].input.find((item) => item.type === "function_call").arguments,
+      "{}",
+    );
+
+    const control = await send(controlModel, {
+      stream: true,
+      input: [{ type: "message", role: "user", content: [{ type: "input_text", text: "Control." }] }],
+    });
+    assert.equal(control.status, 200, child.testErrors());
+    const controlEvents = (await control.text())
+      .split(/\r?\n\r?\n/)
+      .map((frame) => frame.split(/\r?\n/).find((line) => line.startsWith("data: "))?.slice(6))
+      .filter((data) => data && data !== "[DONE]")
+      .map((data) => JSON.parse(data));
+    assert.equal(
+      controlEvents.find((event) => event.type === "response.function_call_arguments.done").arguments,
+      "",
+    );
+
+    const controlReplay = await send(controlModel, {
+      stream: false,
+      input: [{ type: "function_call", call_id: "call_control", name: "read", arguments: "" }],
+    });
+    assert.equal(controlReplay.status, 200, child.testErrors());
+    const controlReplayOutput = await controlReplay.json();
+    assert.equal(
+      controlReplayOutput.output.find((item) => item.type === "function_call").arguments,
+      "",
+    );
+    assert.equal(
+      requests[3].input.find((item) => item.type === "function_call").arguments,
+      "",
+    );
   } finally {
     await stop(child);
     await close(upstream.server);

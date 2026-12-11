@@ -2759,18 +2759,19 @@ test("direct Meta Muse Spark 1.3 Contributor breaks recursive refs inside namesp
   const repairedFlatTool = outgoing.tools.find((tool) => tool.name === "inspect");
   assert.deepEqual(repairedFlatTool.parameters.$defs.Row.properties.child, {});
 
+  // muse-spark-1.3 also flattens: verified live on 2026-12-09 to reject
+  // recursive schemas identically to the contributor route, so it is no
+  // longer the unflattened control.
   const control = await scenario(true, {
     model: "meta/muse-spark-1.3",
     requestPayload,
   });
   const controlChild = namespaceChildOf(control.gatewayBodies[0]);
-  assert.deepEqual(controlChild.inputSchema.$defs.__schema0.anyOf[1].items, {
-    $ref: "#/$defs/__schema0",
-  });
+  assert.deepEqual(controlChild.inputSchema.$defs.__schema0.anyOf[1].items, {});
   assert.deepEqual(
     control.gatewayBodies[0].tools.find((tool) => tool.name === "inspect")
       .parameters.$defs.Row.properties.child,
-    { $ref: "#/$defs/Row" },
+    {},
   );
 });
 

@@ -44,7 +44,8 @@
       ],
       "supportsApplyPatchTool": false,
       "requestProfile": "auto-tool-choice",
-      "compHash": "meta-muse-spark-1-2-v3"
+      "compHash": "meta-muse-spark-1-2-v3",
+      "toolSchemaRecursion": "flatten"
     }
   ]
 }

@@ -1111,6 +1111,14 @@ function publishedPickerPriorities(nativeModels, orderedRoutedModels, { routedFi
 // merged-catalog path filters through `selectedConfiguredListedModels()`; this
 // function keeps the same rule for the login-free path instead of trusting its
 // caller to pre-filter, so no future call site can publish dead slots again.
+//
+// Picker-hidden models may not take a slot either. Hiding a route is the
+// operator saying not to offer it, and a hidden route may since have been
+// withdrawn upstream (doctor warns only about visible routes), so aliasing it
+// under a native slug resurrects a model whose first turn deterministically
+// 400s — gpt-6-luna aliasing a retired OpenCode Go route was observed doing
+// exactly that. Hidden models stay in the catalog body; they simply do not
+// take slots, and the slots fall to the next visible model.
 export function buildLoginFreeCatalog(native, routedModelsList, {
   pickerOrder = "native-first",
   hiddenModels = new Set(),
@@ -1121,10 +1129,12 @@ export function buildLoginFreeCatalog(native, routedModelsList, {
   const usableModels = routedModelsList.filter(
     (model) => !model.provider || configured.has(model.provider),
   );
+  const hidden = new Set([...hiddenModels || []].map((slug) => String(slug)));
   // Apply picker policy before allocating scarce native slots. Hiding an alias
-  // afterwards still leaves a native slug routing to an unselected paid model.
+  // afterwards still leaves a native slug routing to an unselected paid model,
+  // and picker-hidden models may not take a slot either (see above).
   const aliasModels = usableModels.filter((model) =>
-    !hiddenModels.has(model.slug) && (!visibleModels || visibleModels.has(model.slug)),
+    !hidden.has(String(model.slug)) && (!visibleModels || visibleModels.has(model.slug)),
   );
   const { assignments, bindings: reservedBindings } = buildNativeAliasAssignments(native.models, aliasModels, bindings);
   const aliasedSlugs = new Set(assignments.map(({ model }) => model.slug));

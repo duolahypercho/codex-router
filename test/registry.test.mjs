@@ -63,6 +63,7 @@ test("provider registry exposes configured API and OAuth model families", () => 
       "clinepass/qwen3.8-max",
       "commandcode/deepseek-v4-flash",
       "commandcode/deepseek-v4-pro",
+      "commandcode/deepseek-v4.1-flash-fast",
       "commandcode/deepseek-v4.1-flash",
       "commandcode/fugu-ultra",
       "commandcode/gemini-3.5-flash",
@@ -1495,16 +1496,20 @@ test("every Muse Spark route on opencode flattens recursive tool schemas", () =>
   }
 });
 
-test("direct Meta Muse Spark 1.3 Contributor flattens recursive tool schemas", () => {
+test("direct Meta Muse Spark routes flatten recursive tool schemas", () => {
   // Issue #792: Meta's direct Responses endpoint answered a Codex turn carrying
   // a self-referencing tool schema with HTTP 400
   // `Recursive JSON schemas are not currently supported` before inference.
-  // Only the live-verified contributor route opts into the cycle-closing-edge
-  // repair; sibling Meta routes keep their payloads until their own endpoint
-  // proves the same restriction.
-  const verified = MODELS.find((model) => model.slug === "meta/muse-spark-1.3-contributor");
-  assert.ok(verified, "expected the checked-in direct Meta 1.3 Contributor route");
-  assert.equal(verified.toolSchemaRecursion, "flatten");
+  // 1.3-contributor was verified first; 1.1, 1.2, 1.2-contributor, and 1.3
+  // proved the identical rejection on 2026-12-09 via the router
+  // (400 on every model with tools, plus input[0] with zero tools),
+  // and curated muse-ember-1.1 proved it the same day, so all checked-in
+  // Meta Muse routes opt into the cycle-closing-edge repair.
+  for (const slug of ["meta/muse-spark-1.1", "meta/muse-spark-1.2", "meta/muse-spark-1.2-contributor", "meta/muse-spark-1.3", "meta/muse-spark-1.3-contributor"]) {
+    const verified = MODELS.find((model) => model.slug === slug);
+    assert.ok(verified, `expected the checked-in direct Meta route ${slug}`);
+    assert.equal(verified.toolSchemaRecursion, "flatten", slug);
+  }
 });
 
 test("OpenRouter Muse Spark 1.3 Contributor alone opts into recursive-schema repair", () => {

@@ -1,0 +1,1 @@
+- **Codex agent-context tool outputs keep their labeled-message conversion beside #1200.** Automation check-in and `codex_apps_*` outputs without a call ID are converted to labeled input text before call_id validation; other collaboration outputs without a call_id pass through unchanged.

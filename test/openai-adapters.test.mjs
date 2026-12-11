@@ -126,6 +126,59 @@ test("Responses input stays lossless and invalid tool lifecycle fails closed", (
   );
 });
 
+test("Codex app tool outputs without call IDs are preserved as labeled input messages", () => {
+  const output = normalizeOpenAIRequest({
+    model: "responses-model",
+    input: [
+      {
+        type: "function_call_output",
+        namespace: "agent",
+        name: "codex_apps_open_page",
+        output: "{\"page_id\":null}",
+      },
+    ],
+  });
+
+  assert.deepEqual(output.input, [{
+    type: "message",
+    role: "user",
+    content: [{
+      type: "input_text",
+      text: "Result from Codex app tool agent.codex_apps_open_page:\n{\"page_id\":null}",
+    }],
+  }]);
+  // Non-context agent outputs without a call_id pass through unchanged:
+  // call_id is optional since #1200 (collaboration v2 items carry none).
+  assert.deepEqual(
+    normalizeOpenAIRequest({
+      model: "m",
+      input: [{
+        type: "function_call_output",
+        namespace: "agent",
+        name: "other_tool",
+        output: "missing id",
+      }],
+    }).input,
+    [{
+      type: "function_call_output",
+      namespace: "agent",
+      name: "other_tool",
+      output: "missing id",
+    }],
+  );
+  assert.throws(
+    () => normalizeOpenAIRequest({
+      model: "m",
+      input: [{
+        type: "function_call_output",
+        namespace: "agent",
+        name: "codex_apps_open_page",
+      }],
+    }),
+    (error) => error.status === 400 && error.code === "invalid_responses_request",
+  );
+});
+
 test("Responses schema aliases keep their descriptive metadata", () => {
   const output = normalizeOpenAIRequest({
     model: "responses-model",
@@ -170,6 +223,60 @@ test("Responses stream keeps independent tool indices and usage across chunk bou
     output_tokens: 3,
   });
   assert.equal(output.at(-1).data, "[DONE]");
+});
+
+test("Responses empty function arguments are normalized only when enabled, consistently across completion events", async () => {
+  const source = [
+    'event: response.created\ndata: {"type":"response.created","response":{"id":"resp-empty"}}\n\n',
+    'event: response.output_item.added\ndata: {"type":"response.output_item.added","output_index":0,"item":{"id":"item-empty","type":"function_call","call_id":"call-empty","name":"read","arguments":""}}\n\n',
+    'event: response.function_call_arguments.done\ndata: {"type":"response.function_call_arguments.done","output_index":0,"item_id":"item-empty","call_id":"call-empty","arguments":"  "}\n\n',
+    'event: response.output_item.done\ndata: {"type":"response.output_item.done","output_index":0,"item":{"id":"item-empty","type":"function_call","call_id":"call-empty","name":"read","arguments":""}}\n\n',
+    'event: response.output_item.added\ndata: {"type":"response.output_item.added","output_index":1,"item":{"id":"item-malformed","type":"function_call","call_id":"call-malformed","name":"read","arguments":""}}\n\n',
+    'event: response.function_call_arguments.done\ndata: {"type":"response.function_call_arguments.done","output_index":1,"item_id":"item-malformed","call_id":"call-malformed","arguments":"{invalid"}\n\n',
+    'event: response.output_item.done\ndata: {"type":"response.output_item.done","output_index":1,"item":{"id":"item-malformed","type":"function_call","call_id":"call-malformed","name":"read","arguments":"{invalid"}}\n\n',
+    'event: response.completed\ndata: {"type":"response.completed","response":{"id":"resp-empty","status":"completed","output":[{"id":"item-empty","type":"function_call","call_id":"call-empty","name":"read","arguments":"  "},{"id":"item-malformed","type":"function_call","call_id":"call-malformed","name":"read","arguments":"{invalid"}]}}\n\n',
+  ];
+  const output = frames(await transformText(
+    createResponsesStreamTransform(new Map(), { normalizeEmptyFunctionCallArguments: true }),
+    source,
+  ));
+  const argumentsDone = output
+    .filter((frame) => frame.data?.type === "response.function_call_arguments.done")
+    .map((frame) => frame.data.arguments);
+  const outputItemsDone = output
+    .filter((frame) => frame.data?.type === "response.output_item.done")
+    .map((frame) => frame.data.item.arguments);
+  const snapshotArguments = output
+    .find((frame) => frame.data?.type === "response.completed")
+    .data.response.output.map((item) => item.arguments);
+  assert.deepEqual(argumentsDone, ["{}", "{invalid"]);
+  assert.deepEqual(outputItemsDone, ["{}", "{invalid"]);
+  assert.deepEqual(snapshotArguments, ["{}", "{invalid"]);
+
+  const unchanged = frames(await transformText(createResponsesStreamTransform(), source));
+  assert.equal(
+    unchanged.find((frame) => frame.data?.type === "response.function_call_arguments.done").data.arguments,
+    "  ",
+  );
+});
+
+test("Responses JSON empty function arguments are normalized without repairing malformed text", async () => {
+  const body = JSON.stringify({
+    id: "resp-json-empty",
+    output: [
+      { type: "function_call", name: "read", arguments: "" },
+      { type: "function_call", name: "read", arguments: "{invalid" },
+    ],
+    response: {
+      output: [{ type: "function_call", name: "read", arguments: "   " }],
+    },
+  });
+  const output = JSON.parse(await transformText(
+    createResponsesJsonTransform(new Map(), { normalizeEmptyFunctionCallArguments: true }),
+    [body],
+  ));
+  assert.deepEqual(output.output.map((item) => item.arguments), ["{}", "{invalid"]);
+  assert.deepEqual(output.response.output.map((item) => item.arguments), ["{}"]);
 });
 
 test("Responses stream emits a terminal error instead of silently ending", async () => {

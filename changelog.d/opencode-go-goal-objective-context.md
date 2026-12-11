@@ -1,0 +1,1 @@
+- **Codex goal state no longer fails Responses requests on its missing call ID.** The adapter relays the synthetic `agent.goal_objective` context as a labeled user message while keeping strict validation for unrelated malformed function outputs.

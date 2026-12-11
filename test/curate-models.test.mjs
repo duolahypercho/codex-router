@@ -23,6 +23,8 @@ const {
   planCuration,
   renderRows,
   uniformProviderFamilyRequestProfile,
+  uniformProviderFamilySupportsApplyPatchTool,
+  uniformProviderFamilyToolSchemaRecursion,
 } =
   await import("../src/curate-models.mjs");
 const {
@@ -796,6 +798,119 @@ test("a missing or different family profile prevents automatic inheritance", () 
     ], ["example", "example-responses"]),
     undefined,
   );
+});
+
+test("Meta's uniform tool traits lend to curation; mixed families lend nothing", () => {
+  // Every checked-in Meta route rejects custom tools and recursive schemas, so
+  // both repairs are provider-wide wire contracts there. A curated Meta model
+  // stored without them (muse-ember-1.1) 400'd on its first Codex turn, first
+  // on the recursive schema and then on the custom apply_patch tool.
+  assert.equal(
+    uniformProviderFamilySupportsApplyPatchTool(
+      CHECKED_IN_MODELS,
+      curationProviderIds("meta"),
+    ),
+    false,
+  );
+  assert.equal(
+    uniformProviderFamilyToolSchemaRecursion(
+      CHECKED_IN_MODELS,
+      curationProviderIds("meta"),
+    ),
+    "flatten",
+  );
+  // OpenCode Go Responses mixes Muse routes carrying both traits with routes
+  // carrying neither, so neither trait is a family contract there.
+  for (const providerId of ["opencode-go", "opencode-go-responses", "openrouter"]) {
+    assert.equal(
+      uniformProviderFamilySupportsApplyPatchTool(
+        CHECKED_IN_MODELS,
+        curationProviderIds(providerId),
+      ),
+      undefined,
+      providerId,
+    );
+    assert.equal(
+      uniformProviderFamilyToolSchemaRecursion(
+        CHECKED_IN_MODELS,
+        curationProviderIds(providerId),
+      ),
+      undefined,
+      providerId,
+    );
+  }
+  // One route missing the field, or two disagreeing, withholds the trait.
+  assert.equal(
+    uniformProviderFamilySupportsApplyPatchTool([
+      { provider: "example", supportsApplyPatchTool: false },
+      { provider: "example" },
+    ], ["example"]),
+    undefined,
+  );
+  assert.equal(
+    uniformProviderFamilyToolSchemaRecursion([
+      { provider: "example", toolSchemaRecursion: "flatten" },
+      { provider: "example", toolSchemaRecursion: "keep" },
+    ], ["example"]),
+    undefined,
+  );
+});
+
+test("normalization repairs a curated Meta entry missing the family tool traits", () => {
+  const stored = userModelEntry({
+    providerId: "meta",
+    upstreamId: "muse-ember-1.1",
+    priority: 100,
+  });
+  const [normalized] = normalizeCurationModels([stored], "meta");
+  assert.equal(normalized.supportsApplyPatchTool, false);
+  assert.equal(normalized.toolSchemaRecursion, "flatten");
+  const explicit = { ...stored, supportsApplyPatchTool: true, toolSchemaRecursion: "keep" };
+  const [preserved] = normalizeCurationModels([explicit], "meta");
+  assert.equal(preserved.supportsApplyPatchTool, true);
+  assert.equal(preserved.toolSchemaRecursion, "keep");
+});
+
+test("scripted Meta curation stores the family tool traits on the new model", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "curate-meta-traits-"));
+  const file = path.join(dir, "user-models.json");
+  const fixture = path.join(dir, "models.json");
+  writeFileSync(fixture, JSON.stringify({ data: [{ id: "muse-wonder-1.1" }] }));
+  try {
+    const result = spawnSync(
+      process.execPath,
+      [
+        path.join(root, "src", "curate-models.mjs"),
+        "meta",
+        "--models",
+        "muse-wonder-1.1",
+        "--fixture",
+        fixture,
+        "--no-apply",
+      ],
+      {
+        cwd: root,
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          CODEX_HOME: path.join(dir, "codex"),
+          MODEL_ROUTER_STATE_DIR: dir,
+          MODEL_ROUTER_USER_MODELS: file,
+          MODEL_ROUTER_MODEL_PICKER_STATE: path.join(dir, "model-picker.json"),
+          META_API_KEY: "",
+        },
+      },
+    );
+    assert.equal(result.status, 0, result.stderr);
+    const stored = JSON.parse(readFileSync(file, "utf8")).models.find(
+      (model) => model.upstreamModel === "muse-wonder-1.1",
+    );
+    assert.ok(stored, "meta curation did not store muse-wonder-1.1");
+    assert.equal(stored.supportsApplyPatchTool, false);
+    assert.equal(stored.toolSchemaRecursion, "flatten");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("scripted curation never projects a mixed family's profile onto a new model", () => {

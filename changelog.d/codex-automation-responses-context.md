@@ -1,0 +1,1 @@
+- **Codex automation check-ins can use routed Responses models.** The router accepts Codex automation context without a call ID and passes it through as labeled input text.
