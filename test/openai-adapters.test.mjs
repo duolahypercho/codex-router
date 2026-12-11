@@ -147,8 +147,10 @@ test("Codex app tool outputs without call IDs are preserved as labeled input mes
       text: "Result from Codex app tool agent.codex_apps_open_page:\n{\"page_id\":null}",
     }],
   }]);
-  assert.throws(
-    () => normalizeOpenAIRequest({
+  // Non-context agent outputs without a call_id pass through unchanged:
+  // call_id is optional since #1200 (collaboration v2 items carry none).
+  assert.deepEqual(
+    normalizeOpenAIRequest({
       model: "m",
       input: [{
         type: "function_call_output",
@@ -156,8 +158,13 @@ test("Codex app tool outputs without call IDs are preserved as labeled input mes
         name: "other_tool",
         output: "missing id",
       }],
-    }),
-    (error) => error.status === 400 && error.code === "invalid_responses_request",
+    }).input,
+    [{
+      type: "function_call_output",
+      namespace: "agent",
+      name: "other_tool",
+      output: "missing id",
+    }],
   );
   assert.throws(
     () => normalizeOpenAIRequest({

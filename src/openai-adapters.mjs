@@ -294,14 +294,14 @@ function normalizeResponsesRequest(payload) {
       ) {
         throw adapterError("A function_call input item requires call_id and name.");
       }
+      if (isCodexAgentContextToolOutputWithoutCallId(item)) {
+        return codexAgentContextToolOutputToMessage(item);
+      }
       if (
         item.type === "function_call_output" &&
         (item.output === undefined ||
           (item.call_id !== undefined && (typeof item.call_id !== "string" || !item.call_id)))
       ) {
-        if (isCodexAgentContextToolOutputWithoutCallId(item)) {
-          return codexAgentContextToolOutputToMessage(item);
-        }
         throw adapterError("A function_call_output input item requires output and, when present, a valid call_id.");
       }
       return clone(item);
