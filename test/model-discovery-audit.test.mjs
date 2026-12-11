@@ -199,7 +199,7 @@ test("the discovery workflow keeps live secrets away from pull-request code", ()
   );
   // Catalog-only providers the maintainers hold no key for. The live audit
   // reports them as skipped, so they need no repository secret.
-  const withoutRepositorySecret = new Set(["obscurify"]);
+  const withoutRepositorySecret = new Set(["atlara", "obscurify"]);
   for (const provider of PROVIDERS.values()) {
     if (
       withoutRepositorySecret.has(provider.id) ||
