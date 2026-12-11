@@ -303,5 +303,35 @@ export async function acquireQuotaRouterDecision({
       [DECISION_HEADER]: decisionId,
       [SESSION_HEADER]: sessionId,
     },
+    // A gateway that enforces the decision reads its identity from the
+    // request metadata, so the identity travels there as well.
+    metadata: {
+      decision_id: decisionId,
+      session_id: sessionId,
+    },
   };
+}
+
+// applyQuotaRouterMetadata carries the decision identity in the body of the
+// outbound request, where a gateway that enforces the decision reads it. The
+// headers name the decision for transports that keep it there; the metadata
+// names it for the request body itself. A body that is not a JSON object is
+// returned unchanged: the router never rewrites a body it cannot read.
+export function applyQuotaRouterMetadata(body, metadata) {
+  const buffer = Buffer.isBuffer(body);
+  const raw = buffer ? body.toString("utf8") : typeof body === "string" ? body : "";
+  if (!raw.trim()) return body;
+  let payload;
+  try {
+    payload = JSON.parse(raw);
+  } catch {
+    return body;
+  }
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return body;
+  const existing = payload.metadata && typeof payload.metadata === "object" && !Array.isArray(payload.metadata)
+    ? payload.metadata
+    : {};
+  payload.metadata = { ...existing, ...metadata };
+  const text = JSON.stringify(payload);
+  return buffer ? Buffer.from(text, "utf8") : text;
 }

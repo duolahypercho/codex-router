@@ -113,7 +113,7 @@ import {
   stripCodexEncryptedSchemaAnnotation,
 } from "./tool-schema-root.mjs";
 import { requestGenericProvider } from "./generic-providers.mjs";
-import { acquireQuotaRouterDecision, QuotaRouterHookError } from "./quota-router-hook.mjs";
+import { acquireQuotaRouterDecision, applyQuotaRouterMetadata, QuotaRouterHookError } from "./quota-router-hook.mjs";
 import { genericProviderWebSocketTarget } from "./generic-providers.mjs";
 import { genericProviderConfigured } from "./generic-provider-readiness.mjs";
 import { withoutInputMessagePhase } from "./message-phase.mjs";
@@ -2078,7 +2078,11 @@ async function handleRequest(request, response) {
           normalized.provider,
           quotaDecision ? quotaDecision.headers : {},
         ),
-        body: normalized.body,
+        // A chat-completions gateway reads the decision identity from the
+        // request metadata, so the identity travels in the body as well.
+        body: quotaDecision && normalized.provider.adapter === "openai-chat"
+          ? applyQuotaRouterMetadata(normalized.body, quotaDecision.metadata)
+          : normalized.body,
         signal: controller.signal,
         // A model generation lives as long as its caller. Discovery and the
         // explicit provider test remain separately bounded.

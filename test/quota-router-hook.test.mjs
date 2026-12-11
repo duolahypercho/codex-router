@@ -85,6 +85,7 @@ async function stop(child) {
 
 const {
   acquireQuotaRouterDecision,
+  applyQuotaRouterMetadata,
   DECISION_HEADER,
   SESSION_HEADER,
   readQuotaRouterHookConfig,
@@ -367,6 +368,10 @@ test("the managed generic provider carries the decision identity and calls the u
     assert.equal(upstreamRequests.length, 1);
     assert.equal(upstreamRequests[0].headers[DECISION_HEADER], "decision-e2e-1");
     assert.equal(upstreamRequests[0].headers[SESSION_HEADER], "session-e2e-1");
+    assert.deepEqual(upstreamRequests[0].body.metadata, {
+      decision_id: "decision-e2e-1",
+      session_id: "session-e2e-1",
+    });
   } finally {
     await stop(forwarder);
     await close(upstream.server);
@@ -445,4 +450,33 @@ test("a refused decision stops the dispatch before the upstream is called", asyn
     await close(controller.server);
     rmSync(directory, { recursive: true, force: true });
   }
+});
+
+test("the decision identity travels in the body metadata of a chat request", () => {
+  const body = applyQuotaRouterMetadata(
+    Buffer.from(JSON.stringify({ model: "managed-model", messages: [] }), "utf8"),
+    { decision_id: "decision-1", session_id: "session-1" },
+  );
+  assert.deepEqual(JSON.parse(body.toString("utf8")), {
+    model: "managed-model",
+    messages: [],
+    metadata: { decision_id: "decision-1", session_id: "session-1" },
+  });
+
+  // An existing metadata block keeps its own fields.
+  const merged = JSON.parse(
+    applyQuotaRouterMetadata(
+      JSON.stringify({ metadata: { tenant: "acme" } }),
+      { decision_id: "decision-1", session_id: "session-1" },
+    ),
+  );
+  assert.deepEqual(merged.metadata, {
+    tenant: "acme",
+    decision_id: "decision-1",
+    session_id: "session-1",
+  });
+
+  // A body the router cannot read is returned unchanged.
+  assert.equal(applyQuotaRouterMetadata("not json", { decision_id: "d" }), "not json");
+  assert.equal(applyQuotaRouterMetadata("[1,2]", { decision_id: "d" }), "[1,2]");
 });

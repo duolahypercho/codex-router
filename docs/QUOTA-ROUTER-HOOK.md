@@ -86,6 +86,22 @@ identity on it:
 The identity travels on the outbound request of every supported adapter hop,
 including the Responses to Chat Completions translation.
 
+A gateway that enforces the decision reads it from the request metadata, so
+the router also carries it there. A chat-completions request gains:
+
+```json
+{
+  "metadata": {
+    "decision_id": "3cf05e5e2b636c5dfa4573f4",
+    "session_id": "<conversation id>"
+  }
+}
+```
+
+The metadata names the same decision as the headers. A body that is not a JSON
+object is forwarded unchanged: the router never rewrites a body it cannot
+read, and a provider that speaks another protocol keeps the headers only.
+
 ## Failing closed
 
 The router refuses the dispatch, before any upstream call, when the
