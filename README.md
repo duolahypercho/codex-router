@@ -210,6 +210,7 @@ and [security](SECURITY.md).
 | --- | --- |
 | Install, migrate, configure a proxy, update, or remove | [Installation](docs/INSTALL.md) |
 | Connect a provider or curate models | [Providers and models](docs/PROVIDERS.md) |
+| Let a quota controller own the route of a generic provider | [Quota router hook](docs/QUOTA-ROUTER-HOOK.md) |
 | Configure Codex, archive readback, vision, or failover | [Codex guide](docs/CODEX.md) |
 | Connect another coding client | [Compatible clients](docs/COMPATIBLE-APPS.md) |
 | Manage the desktop app | [Desktop app](docs/DESKTOP-TRAY.md) · [macOS tray and widget](docs/MACOS-TRAY.md) |
