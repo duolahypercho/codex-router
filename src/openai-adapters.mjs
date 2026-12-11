@@ -677,7 +677,7 @@ export function createResponsesStreamTransform(flatToNative = new Map(), options
   });
 }
 
-export function createResponsesJsonTransform(flatToNative = new Map()) {
+export function createResponsesJsonTransform(flatToNative = new Map(), options = {}) {
   let body = "";
   const decoder = new StringDecoder("utf8");
   return new Transform({
@@ -697,7 +697,7 @@ export function createResponsesJsonTransform(flatToNative = new Map()) {
         return;
       }
       try {
-        this.push(JSON.stringify(normalizeResponseBody(parsed, flatToNative)));
+        this.push(JSON.stringify(normalizeResponseBody(parsed, flatToNative, options)));
       } catch (error) {
         callback(error);
         return;
