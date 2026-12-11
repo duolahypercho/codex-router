@@ -46,6 +46,7 @@
         "image"
       ],
       "supportsApplyPatchTool": false,
+      "toolSchemaRecursion": "flatten",
       "requestProfile": "auto-tool-choice",
       "compHash": "meta-muse-wonder-1-0-v1"
     }

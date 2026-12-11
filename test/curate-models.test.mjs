@@ -875,7 +875,7 @@ test("scripted Meta curation stores the family tool traits on the new model", ()
   const dir = mkdtempSync(path.join(os.tmpdir(), "curate-meta-traits-"));
   const file = path.join(dir, "user-models.json");
   const fixture = path.join(dir, "models.json");
-  writeFileSync(fixture, JSON.stringify({ data: [{ id: "muse-wonder-1.0" }] }));
+  writeFileSync(fixture, JSON.stringify({ data: [{ id: "muse-wonder-1.1" }] }));
   try {
     const result = spawnSync(
       process.execPath,
@@ -883,7 +883,7 @@ test("scripted Meta curation stores the family tool traits on the new model", ()
         path.join(root, "src", "curate-models.mjs"),
         "meta",
         "--models",
-        "muse-wonder-1.0",
+        "muse-wonder-1.1",
         "--fixture",
         fixture,
         "--no-apply",
@@ -903,9 +903,9 @@ test("scripted Meta curation stores the family tool traits on the new model", ()
     );
     assert.equal(result.status, 0, result.stderr);
     const stored = JSON.parse(readFileSync(file, "utf8")).models.find(
-      (model) => model.upstreamModel === "muse-wonder-1.0",
+      (model) => model.upstreamModel === "muse-wonder-1.1",
     );
-    assert.ok(stored, "meta curation did not store muse-wonder-1.0");
+    assert.ok(stored, "meta curation did not store muse-wonder-1.1");
     assert.equal(stored.supportsApplyPatchTool, false);
     assert.equal(stored.toolSchemaRecursion, "flatten");
   } finally {
