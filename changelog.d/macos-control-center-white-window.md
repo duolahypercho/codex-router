@@ -1,0 +1,1 @@
+- **The macOS Control Center stays visible instead of showing an empty white window.** The desktop renderer uses software compositing on macOS when GPU presentation fails, so the existing Router interface remains usable without changing the router service.
