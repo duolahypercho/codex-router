@@ -76,6 +76,7 @@ jobs:
           MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
           NANOGPT_API_KEY: ${{ secrets.NANOGPT_API_KEY }}
           NOUS_API_KEY: ${{ secrets.NOUS_API_KEY }}
+          NOTHOLY_API_KEY: ${{ secrets.NOTHOLY_API_KEY }}
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
           OLLAMA_API_KEY: ${{ secrets.OLLAMA_API_KEY }}
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
