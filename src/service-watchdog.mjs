@@ -1,5 +1,7 @@
 import { execFileSync } from "node:child_process";
+import { appendFileSync } from "node:fs";
 import net from "node:net";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 // Task Scheduler cannot tell that the router is dead while its launcher tree
@@ -40,8 +42,37 @@ export function probePort(port, { host = "127.0.0.1", timeoutMs = WATCHDOG_PROBE
   });
 }
 
+// The watchdog must never hold the router's log open. `cmd.exe` refuses a
+// second `>> file` redirect while another process started with one still has
+// the file open, so a watchdog launched with `>> router.log` made the router's
+// own redirect in the same wrapper fail ("being used by another process") and
+// the router never started. It therefore logs to a file of its own, opened and
+// closed per line, and the wrapper points its stdio at NUL.
+export function watchdogLogPath(env = process.env) {
+  const directory = env.CODEX_ROUTER_STATE_DIR || env.MODEL_ROUTER_STATE_DIR;
+  return directory ? path.join(directory, "service-watchdog.log") : undefined;
+}
+
 function log(message) {
-  console.error(`[codex-router-watchdog] ${new Date().toISOString()} ${message}`);
+  const line = `[codex-router-watchdog] ${new Date().toISOString()} ${message}\n`;
+  const target = watchdogLogPath();
+  try {
+    if (target) appendFileSync(target, line);
+    else process.stderr.write(line);
+  } catch {
+    // Diagnostics must never take the watchdog down.
+  }
+}
+
+// `kill(pid, 0)` probes without signalling. EPERM still means the process
+// exists; only ESRCH means it is gone.
+export function processAlive(pid, kill = process.kill.bind(process)) {
+  try {
+    kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error?.code === "EPERM";
+  }
 }
 
 export async function runWatchdog({
@@ -52,12 +83,20 @@ export async function runWatchdog({
   kill = (pid) => execFileSync("taskkill.exe", ["/PID", String(pid), "/T", "/F"], { stdio: "ignore", windowsHide: true }),
   now = Date.now,
   sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  alive = processAlive,
   maxTicks = Infinity,
 } = {}) {
   const startedAt = now();
   let failures = 0;
   for (let tick = 0; tick < maxTicks; tick += 1) {
     await sleep(intervalMs);
+    // The launcher is gone (the router exited, or the task was stopped). There
+    // is nothing left to recycle and the heartbeat will relaunch the wrapper,
+    // which starts a fresh watchdog, so this one must not linger.
+    if (!alive(launcherPid)) {
+      log(`launcher ${launcherPid} is gone; the watchdog is exiting`);
+      return "orphaned";
+    }
     const up = await probe(port);
     const step = nextWatchdogState({ failures, up, elapsedMs: now() - startedAt });
     failures = step.failures;

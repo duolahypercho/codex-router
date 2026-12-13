@@ -108,11 +108,13 @@ function wrapper() {
   };
   // The watchdog runs beside the router and ends this wrapper if the router's
   // port stays closed, so a dead router cannot leave a live launcher that
-  // blocks the heartbeat relaunch (see src/service-watchdog.mjs).
+  // blocks the heartbeat relaunch (see src/service-watchdog.mjs). Its stdio
+  // goes to NUL, never to the router log: cmd.exe fails the router's own
+  // `>> log` redirect below while a long-lived process still holds one open.
   const watchdog = path.join(SOURCE_ROOT, "src", "service-watchdog.mjs");
   return `@echo off\r\nsetlocal DisableDelayedExpansion\r\n${Object.entries(variables)
     .map(([key, value]) => `set "${key}=${cmdEscape(value)}"`)
-    .join("\r\n")}\r\nstart "" /B "${cmdEscape(process.execPath)}" "${cmdEscape(watchdog)}" >> "${cmdEscape(LOG_PATH)}" 2>&1\r\n"${cmdEscape(process.execPath)}" "${cmdEscape(start)}" >> "${cmdEscape(LOG_PATH)}" 2>&1\r\n`;
+    .join("\r\n")}\r\nstart "" /B "${cmdEscape(process.execPath)}" "${cmdEscape(watchdog)}" > nul 2>&1\r\n"${cmdEscape(process.execPath)}" "${cmdEscape(start)}" >> "${cmdEscape(LOG_PATH)}" 2>&1\r\n`;
 }
 
 // The scheduled task launches this script through
