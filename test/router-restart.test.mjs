@@ -230,6 +230,23 @@ test("restart runs the service restart command when installed", async () => {
   assert.deepEqual(calls, ["status", "restart"]);
 });
 
+test("restart captures the service child's stdout instead of inheriting it", async () => {
+  // Callers such as `providers generic remove --json` write their own JSON
+  // to stdout after the restart; an inherited child stdout interleaves the
+  // service's {"state":"running"} line ahead of it and corrupts the output.
+  const calls = [];
+  const spawn = (_command, args, options) => {
+    calls.push({ action: args.at(-1), options });
+    return args.at(-1) === "status"
+      ? INSTALLED_STATUS
+      : { status: 0, error: undefined, stdout: JSON.stringify({ state: "running" }) };
+  };
+  assert.equal(await restartRouterServiceIfInstalled({ spawn }), true);
+  const restart = calls.find((call) => call.action === "restart");
+  assert.ok(restart);
+  assert.notEqual(restart.options.stdio, "inherit");
+});
+
 test("status is separately capped while restart retains its contracted absolute deadline", async () => {
   const calls = [];
   const controller = new AbortController();

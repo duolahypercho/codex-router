@@ -245,18 +245,25 @@ export async function restartRouterServiceIfInstalled({
     SERVICE_RESTART_PHASE_MINIMUM_MS,
     "The service operation deadline cannot preserve the full router readiness allowance.",
   );
+  // Capture, never inherit: callers write their own output (often --json)
+  // to stdout after the restart, and the service child's `{"state":...}`
+  // line would corrupt it. Captured output is surfaced on failure below.
   const result = await invokeService(["restart"], {
     spawn,
     env,
     signal,
     deadline: operationDeadline,
-    stdio: "inherit",
   });
   assertOperationActive(signal, operationDeadline);
   if (result.error || result.status !== 0) {
+    const detail = [result.stderr, result.stdout]
+      .map((value) => (typeof value === "string" ? value.trim() : ""))
+      .filter(Boolean)
+      .join("\n");
     throw new Error(
       "The router service could not be restarted; routes requiring fresh process state " +
-        `will not go live until it is. Retry with \`${routerServiceRestartCommand()}\`.`,
+        `will not go live until it is. Retry with \`${routerServiceRestartCommand()}\`.`
+      + (detail ? `\n${detail}` : ""),
     );
   }
   return true;
