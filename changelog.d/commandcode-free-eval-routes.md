@@ -1,0 +1,1 @@
+- **Command Code's free eval models are selectable by their exact upstream ids.** Adds Beam 1.0 Contributor, Crux Alpha, Flint 1.1, Glyph Cluster, and Muse Ember 1.1 routes without substituting a paid or differently named model.

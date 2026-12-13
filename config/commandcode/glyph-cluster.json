@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "models": [
+    {
+      "slug": "commandcode/glyph-cluster",
+      "gatewayModel": "commandcode-glyph-cluster",
+      "upstreamModel": "stealth/glyph-cluster:free",
+      "provider": "commandcode",
+      "listed": true,
+      "displayName": "Glyph Cluster (Command Code)",
+      "description": "Glyph Cluster through the Command Code Provider API. Free stealth route with a 256,000-token text window. Availability and provider terms may change.",
+      "priority": 108,
+      "defaultEffort": "high",
+      "reasoningLevels": [
+        {
+          "effort": "high",
+          "description": "Adaptive reasoning"
+        }
+      ],
+      "contextWindow": 256000,
+      "autoCompact": 225000,
+      "inputModalities": [
+        "text"
+      ],
+      "isFree": true,
+      "compHash": "commandcode-glyph-cluster-v1"
+    }
+  ]
+}

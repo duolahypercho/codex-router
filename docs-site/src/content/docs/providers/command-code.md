@@ -48,6 +48,10 @@ preserves Command Code's reported cached-token usage.
 | DeepSeek V4 Flash (Command Code) | `commandcode/deepseek-v4-flash` |
 | DeepSeek V4 Pro (Command Code) | `commandcode/deepseek-v4-pro` |
 | DeepSeek V4.1 Flash (Command Code) | `commandcode/deepseek-v4.1-flash` |
+| Beam 1.0 Contributor (Command Code) | `commandcode/beam-contributor` |
+| Crux Alpha (Command Code) | `commandcode/crux-alpha` |
+| Flint 1.1 (Command Code) | `commandcode/flint-v1.1` |
+| Glyph Cluster (Command Code) | `commandcode/glyph-cluster` |
 | GLM-5.2 (Command Code) | `commandcode/glm-5.2` |
 | Kimi K3 (Command Code) | `commandcode/kimi-k3` |
 | Kimi K2.7 Code (Command Code) | `commandcode/kimi-k2.7-code` |
@@ -57,6 +61,7 @@ preserves Command Code's reported cached-token usage.
 | MiniMax M3 (Command Code) | `commandcode/minimax-m3` |
 | MiniMax M2.7 (Command Code) | `commandcode/minimax-m2.7` |
 | MiMo-V2.5-Pro (Command Code) | `commandcode/mimo-v2.5-pro` |
+| Muse Ember 1.1 (Command Code) | `commandcode/muse-ember-1.1` |
 | Grok 4.5 (Command Code) | `commandcode/grok-4.5` |
 | GPT 5.6 Luna (Command Code) | `commandcode/gpt-5.6-luna` |
 | GPT 5.5 (Command Code) | `commandcode/gpt-5.5` |
@@ -68,6 +73,14 @@ preserves Command Code's reported cached-token usage.
 | Claude Opus 4.8 (Command Code) | `commandcode-messages/claude-opus-4.8` |
 | Claude Fable 5 (Command Code) | `commandcode-messages/claude-fable-5` |
 | Claude Haiku 4.5 (Command Code) | `commandcode-messages/claude-haiku-4.5` |
+
+Command Code exposes free Beam 1.0 Contributor, Crux Alpha, Flint 1.1, Glyph
+Cluster, and Muse Ember 1.1 previews. The router publishes each exact upstream
+free id as its own picker entry so they can be evaluated without sending the
+same request to a paid or similarly named route. The live catalog reports text
+input only for these previews. Beam Contributor and the undisclosed stealth
+providers may retain inputs or outputs under their own terms. Availability,
+limits, and terms can change without notice.
 
 Both entries are one selectable family that shares a single stored key;
 enabling or disabling either toggles the whole family together. The live
