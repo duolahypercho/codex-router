@@ -1,0 +1,1 @@
+- **No visible LiteLLM window on Windows.** The gateway child is now spawned with `windowsHide`, so it starts headless even when the supervisor has no console of its own, and closing a stray window no longer makes the gateway supervisor bring a fresh one back.
