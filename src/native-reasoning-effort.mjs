@@ -75,9 +75,13 @@ export function clampNativeReasoningEffort(requested, supported) {
  * Repair a stale picker effort after a native-model switch.
  *
  * Codex can apply the new model and the old effort in separate UI state
- * updates. ChatGPT validates the pair atomically and otherwise returns a 400.
- * Only known Codex effort names are clamped; unknown values remain untouched
- * so a real schema/client defect is not hidden by the router.
+ * updates, and also persists harness-authored `configuration_update` items in
+ * `payload.input` that get replayed on every later turn (including after the
+ * top-level effort is changed back). ChatGPT validates both the top-level
+ * reasoning effort and replayed `configuration_update` items against the
+ * current model's supported ladder and otherwise returns HTTP 400. Only known
+ * Codex effort names are clamped; unknown values remain untouched so a real
+ * schema/client defect is not hidden by the router.
  */
 export function normalizeNativeReasoningEffort(payload, { models } = {}) {
   const model = (models || nativeReasoningModels()).find((candidate) => (
@@ -99,6 +103,45 @@ export function normalizeNativeReasoningEffort(payload, { models } = {}) {
   if (normalizedFlat !== flat) {
     payload.reasoning_effort = normalizedFlat;
     changes.push({ field: "reasoning_effort", from: flat, to: normalizedFlat });
+  }
+
+  if (Array.isArray(payload?.input)) {
+    let inputChanged = false;
+    const normalizedInput = payload.input.map((item) => {
+      if (!item || typeof item !== "object" || item.type !== "configuration_update") {
+        return item;
+      }
+      let nextItem = item;
+      const itemNested = item.reasoning?.effort;
+      const normalizedItemNested = clampNativeReasoningEffort(itemNested, supported);
+      if (normalizedItemNested !== itemNested) {
+        nextItem = {
+          ...nextItem,
+          reasoning: { ...nextItem.reasoning, effort: normalizedItemNested },
+        };
+        changes.push({
+          field: "input.configuration_update.reasoning.effort",
+          from: itemNested,
+          to: normalizedItemNested,
+        });
+        inputChanged = true;
+      }
+      const itemFlat = item.reasoning_effort;
+      const normalizedItemFlat = clampNativeReasoningEffort(itemFlat, supported);
+      if (normalizedItemFlat !== itemFlat) {
+        nextItem = { ...nextItem, reasoning_effort: normalizedItemFlat };
+        changes.push({
+          field: "input.configuration_update.reasoning_effort",
+          from: itemFlat,
+          to: normalizedItemFlat,
+        });
+        inputChanged = true;
+      }
+      return nextItem;
+    });
+    if (inputChanged) {
+      payload.input = normalizedInput;
+    }
   }
   return changes;
 }
