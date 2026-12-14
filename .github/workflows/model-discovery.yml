@@ -59,6 +59,7 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           ATLASCLOUD_API_KEY: ${{ secrets.ATLASCLOUD_API_KEY }}
           CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY }}
+          CHEAPERINFERENCE_API_KEY: ${{ secrets.CHEAPERINFERENCE_API_KEY }}
           CHUTES_API_KEY: ${{ secrets.CHUTES_API_KEY }}
           CLINE_API_KEY: ${{ secrets.CLINE_API_KEY }}
           COMMAND_CODE_API_KEY: ${{ secrets.COMMAND_CODE_API_KEY }}
@@ -70,6 +71,7 @@ jobs:
           HUGGINGFACE_API_KEY: ${{ secrets.HUGGINGFACE_API_KEY }}
           KIMI_API_KEY: ${{ secrets.KIMI_API_KEY }}
           KIMI_API_CN_KEY: ${{ secrets.KIMI_API_CN_KEY }}
+          LLMTR_API_KEY: ${{ secrets.LLMTR_API_KEY }}
           META_API_KEY: ${{ secrets.META_API_KEY }}
           MIMO_API_KEY: ${{ secrets.MIMO_API_KEY }}
           MINIMAX_API_KEY: ${{ secrets.MINIMAX_API_KEY }}
