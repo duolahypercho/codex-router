@@ -842,8 +842,18 @@ function trackedStateBytes(state) {
 // Audit the complete JSON grammar before parsing, compare decoded key values
 // so spellings such as `"name"` and `"\u006eame"` collide, and reject numeric
 // values whose parse/stringify semantics are known to be lossy.
-function jsonIsUnambiguousForRewrite(text, { allowLossyNumbers = false } = {}) {
-  if (typeof text !== "string") return false;
+function jsonIsUnambiguousForRewrite(text, { allowLossyNumbers = false, diagnostic } = {}) {
+  const note = (reason, detail) => {
+    if (diagnostic && typeof diagnostic === "object" && diagnostic.reason === undefined) {
+      diagnostic.reason = reason;
+      if (detail !== undefined) diagnostic.detail = detail;
+    }
+  };
+  const fail = (reason, detail) => {
+    note(reason, detail);
+    return false;
+  };
+  if (typeof text !== "string") return fail("not_string");
   let offset = 0;
 
   const skipWhitespace = () => {
@@ -869,7 +879,10 @@ function jsonIsUnambiguousForRewrite(text, { allowLossyNumbers = false } = {}) {
         offset += 1;
         return text.slice(start, offset);
       }
-      if (code < 0x20) return undefined;
+      if (code < 0x20) {
+        note("raw_control_character", `U+${code.toString(16).padStart(4, "0")}`);
+        return undefined;
+      }
       if (character !== "\\") {
         offset += 1;
         continue;
@@ -878,20 +891,25 @@ function jsonIsUnambiguousForRewrite(text, { allowLossyNumbers = false } = {}) {
       const escape = text[offset];
       if (escape === "u") {
         const digits = text.slice(offset + 1, offset + 5);
-        if (digits.length !== 4 || !/^[0-9a-fA-F]{4}$/.test(digits)) return undefined;
+        if (digits.length !== 4 || !/^[0-9a-fA-F]{4}$/.test(digits)) {
+          note("invalid_unicode_escape");
+          return undefined;
+        }
         offset += 5;
         continue;
       }
       if (!['"', "\\", "/", "b", "f", "n", "r", "t"].includes(escape)) {
+        note("invalid_escape", `\\${escape || ""}`);
         return undefined;
       }
       offset += 1;
     }
+    note("unterminated_string");
     return undefined;
   };
 
   const literal = (value) => {
-    if (!text.startsWith(value, offset)) return false;
+    if (!text.startsWith(value, offset)) return fail("malformed_json", `expected ${value}`);
     offset += value.length;
     return true;
   };
@@ -899,13 +917,15 @@ function jsonIsUnambiguousForRewrite(text, { allowLossyNumbers = false } = {}) {
   const number = () => {
     JSON_NUMBER_AT_OFFSET.lastIndex = offset;
     const match = JSON_NUMBER_AT_OFFSET.exec(text);
-    if (!match) return false;
+    if (!match) return fail("malformed_json", "expected JSON value");
     // Turn metadata is inspected only for string/bool namespace identities and
     // is never reserialized here. Its unrelated numeric fields may therefore
     // be lossy without changing the identity decision. Duplicate object keys
     // remain forbidden in every mode: JSON.parse's last-wins behavior would
     // otherwise let ambiguous metadata hide an ordinary-function collision.
-    if (!allowLossyNumbers && !jsonNumberIsStableForRewrite(match[0])) return false;
+    if (!allowLossyNumbers && !jsonNumberIsStableForRewrite(match[0])) {
+      return fail("unsafe_number", match[0].slice(0, 80));
+    }
     offset = JSON_NUMBER_AT_OFFSET.lastIndex;
     return true;
   };
@@ -933,17 +953,17 @@ function jsonIsUnambiguousForRewrite(text, { allowLossyNumbers = false } = {}) {
     while (offset < text.length) {
       skipWhitespace();
       const token = stringToken();
-      if (token === undefined) return false;
+      if (token === undefined) return fail("malformed_json", "object key");
       let key;
       try {
         key = JSON.parse(token);
       } catch {
-        return false;
+        return fail("invalid_object_key");
       }
-      if (keys.has(key)) return false;
+      if (keys.has(key)) return fail("duplicate_key", key.slice(0, 80));
       keys.add(key);
       skipWhitespace();
-      if (text[offset] !== ":") return false;
+      if (text[offset] !== ":") return fail("malformed_json", "missing colon");
       offset += 1;
       if (!value()) return false;
       skipWhitespace();
@@ -951,10 +971,10 @@ function jsonIsUnambiguousForRewrite(text, { allowLossyNumbers = false } = {}) {
         offset += 1;
         return true;
       }
-      if (text[offset] !== ",") return false;
+      if (text[offset] !== ",") return fail("malformed_json", "expected ',' or '}'");
       offset += 1;
     }
-    return false;
+    return fail("malformed_json", "unterminated object");
   };
 
   const array = () => {
@@ -971,27 +991,88 @@ function jsonIsUnambiguousForRewrite(text, { allowLossyNumbers = false } = {}) {
         offset += 1;
         return true;
       }
-      if (text[offset] !== ",") return false;
+      if (text[offset] !== ",") return fail("malformed_json", "expected ',' or ']'");
       offset += 1;
     }
-    return false;
+    return fail("malformed_json", "unterminated array");
   };
 
   try {
     if (!value()) return false;
     skipWhitespace();
-    return offset === text.length;
+    if (offset !== text.length) return fail("trailing_characters");
+    return true;
   } catch {
     // Excessive nesting and any other scanner failure are ambiguity, not
     // permission to fall back to JSON.parse's lossy interpretation.
-    return false;
+    return fail("scanner_error");
   }
 }
-
-export function jsonArgumentsAreUnambiguous(value, { allowEmpty = false } = {}) {
+export function jsonArgumentsAreUnambiguous(value, { allowEmpty = false, diagnostic } = {}) {
   if (typeof value !== "string") return true;
   if (allowEmpty && value.trim() === "") return true;
-  return jsonIsUnambiguousForRewrite(value);
+  return jsonIsUnambiguousForRewrite(value, { diagnostic });
+}
+
+function loggableToken(value, limit = 96) {
+  if (typeof value !== "string") return "unknown";
+  return value.replace(/[^\x21-\x7e]/gu, "?").slice(0, limit);
+}
+
+function redactedArgumentPreview(raw, limit = 240) {
+  if (typeof raw !== "string" || !raw) return "";
+  const source = raw.slice(0, limit * 2);
+  let preview = "";
+  for (let index = 0; index < source.length && preview.length < limit;) {
+    if (source[index] !== '"') {
+      preview += /[{}\[\],:\s0-9.eE+-]/u.test(source[index]) ? source[index] : "?";
+      index += 1;
+      continue;
+    }
+    let end = index + 1;
+    let escaped = false;
+    while (end < source.length && end - index <= 96) {
+      if (escaped) escaped = false;
+      else if (source[end] === "\\") escaped = true;
+      else if (source[end] === '"') break;
+      end += 1;
+    }
+    if (source[end] !== '"') {
+      preview += '"<redacted>"';
+      break;
+    }
+    const token = source.slice(index, end + 1);
+    const isKey = /^\s*:/u.test(raw.slice(end + 1, end + 9));
+    preview += isKey && /^"[A-Za-z_$][A-Za-z0-9_$.-]{0,62}"$/u.test(token)
+      ? token
+      : `"<redacted:${end - index - 1}>"`;
+    index = end + 1;
+  }
+  return `${preview.slice(0, limit)}${raw.length > limit ? "..." : ""}`;
+}
+
+const LOGGED_AMBIGUOUS_ARGUMENT_DIGESTS = new Set();
+
+function logAmbiguousFunctionArguments({ item, field, rawArguments, diagnostic }) {
+  if (typeof rawArguments !== "string") return;
+  const fingerprint = stringFingerprint(rawArguments);
+  // One call reaches this check as arguments.done, item.done and the final
+  // output; log it once. Bounded so a long-lived router cannot grow without end.
+  const digestKey = fingerprint.digest.toString("hex");
+  if (LOGGED_AMBIGUOUS_ARGUMENT_DIGESTS.has(digestKey)) return;
+  if (LOGGED_AMBIGUOUS_ARGUMENT_DIGESTS.size >= 256) LOGGED_AMBIGUOUS_ARGUMENT_DIGESTS.clear();
+  LOGGED_AMBIGUOUS_ARGUMENT_DIGESTS.add(digestKey);
+  const detail = diagnostic?.detail;
+  console.error(
+    "[codex-router] function_call arguments left verbatim" +
+      ` reason=${loggableToken(diagnostic?.reason || "ambiguous_json")}` +
+      (detail === undefined ? "" : ` detail=${JSON.stringify(loggableToken(detail))}`) +
+      ` tool=${loggableToken(item?.name)} namespace=${loggableToken(item?.namespace)}` +
+      ` call_id=${loggableToken(item?.call_id)} item_id=${loggableToken(item?.id)} field=${field}` +
+      ` chars=${rawArguments.length} bytes=${Buffer.byteLength(rawArguments, "utf8")}` +
+      ` sha256=${fingerprint.digest.toString("hex").slice(0, 16)}` +
+      ` preview=${JSON.stringify(redactedArgumentPreview(rawArguments))}`,
+  );
 }
 
 // Repair one tool's parameter root, or return it untouched. Providers reject a
@@ -2756,7 +2837,13 @@ function rewriteNamespaceFunctionCallItem(
   if (lookups.historicalCustomTools?.has(item.name)) {
     throw new NamespaceRelayCommittedStreamError("historical tool identity is not callable");
   }
-  if (!rawCodecItem(item, lookups) && !jsonArgumentsAreUnambiguous(item.arguments, { allowEmpty: true })) return undefined;
+  // Restoring a namespace changes only the call identity; a JSON string's bytes
+  // survive JSON.parse/JSON.stringify untouched. Require strict arguments only
+  // for relays that decode or synthesize the arguments themselves.
+  if (
+    functionCallRequiresArgumentRewrite(item, lookups) &&
+    !jsonArgumentsAreUnambiguous(item.arguments, { allowEmpty: true })
+  ) return undefined;
   const exactPlainProviderIdentity =
     lookups.identityAliases &&
     providerFunctionNamespaceAbsent(item) &&
@@ -2857,23 +2944,90 @@ function rawCodecItem(item, lookups) {
     lookups?.customCodecs?.get(item.name)?.preserveRawArguments === true;
 }
 
-function embeddedFunctionArgumentsAreUnambiguous(payload, lookups, rawArgumentsDone = false) {
-  const safeItem = (item) =>
-    item?.type !== "function_call" || rawCodecItem(item, lookups) ||
-    jsonArgumentsAreUnambiguous(item.arguments, { allowEmpty: true });
-  if (!safeItem(payload?.item)) return false;
+// Collaboration/app calls whose arguments the relay parses and may rewrite
+// (session-model injection, model sanitising, Azure plaintext marking). Skipping
+// that rewrite while still restoring the namespace would change behaviour, so
+// ambiguous arguments must keep failing closed for exactly these.
+const ARGUMENT_REWRITE_TOOL_NAMES = new Set([
+  "spawn_agent",
+  "send_message",
+  "followup_task",
+  "create_thread",
+]);
+
+function functionCallTouchesArguments(item, lookups) {
+  if (isSpawnModelCall(item)) return true;
+  const resolved = lookups.flatToNative?.get(item.name);
+  if (resolved && isSpawnModelCall({ name: resolved.name, namespace: resolved.namespace })) {
+    return true;
+  }
+  const bareName = resolved?.name ?? item.name;
+  if (ARGUMENT_REWRITE_TOOL_NAMES.has(bareName)) return true;
+  // A flattened `<namespace>__<tool>` spelling the lookup did not resolve.
+  const delimiter = typeof item.name === "string" ? item.name.lastIndexOf(NAMESPACE_DELIMITER) : -1;
+  return delimiter >= 0 &&
+    ARGUMENT_REWRITE_TOOL_NAMES.has(item.name.slice(delimiter + NAMESPACE_DELIMITER.length));
+}
+
+// True only for the one case where strict arguments buy nothing: a call the
+// provider spelled as a flattened (or unambiguous bare) name of an ordinary
+// namespaced client tool, which the relay restores to its native namespace and
+// otherwise leaves alone. Everything else keeps the original fail-closed rule:
+// bridges and facades that parse or synthesize arguments, unknown names, and any
+// call the provider already placed in a namespace.
+function isPlainNamespaceRestore(item, lookups) {
+  if (!providerFunctionNamespaceAbsent(item) || typeof item.name !== "string") return false;
   if (
-    payload?.type === "response.function_call_arguments.done" &&
-    !rawArgumentsDone &&
-    !jsonArgumentsAreUnambiguous(payload.arguments, { allowEmpty: true })
-  ) {
-    return false;
+    lookups.functionRelays?.has(item.name) ||
+    lookups.customTools?.has(item.name) ||
+    lookups.customCodecs?.has(item.name) ||
+    lookups.historicalCustomTools?.has(item.name) ||
+    lookups.plainToolNames?.has(item.name) ||
+    (lookups.toolSearch && lookups.toolSearch.providerName === item.name)
+  ) return false;
+  if (functionCallTouchesArguments(item, lookups)) return false;
+  if (lookups.flatToNative?.has(item.name)) return true;
+  const owners = lookups.bareToNamespaces?.get(item.name);
+  return owners?.size === 1;
+}
+
+function functionCallRequiresArgumentRewrite(item, lookups) {
+  if (item?.type !== "function_call" || rawCodecItem(item, lookups)) return false;
+  return !isPlainNamespaceRestore(item, lookups);
+}
+
+// An `arguments.done` event is relaxed only when its item id opened as a plain
+// namespace restore; any other event shape keeps the original fail-closed rule.
+function argumentIssueRequiresRewrite({ item, field }, lookups, plainRestoreCallIds) {
+  if (field === "arguments") {
+    return !(typeof item?.item_id === "string" && plainRestoreCallIds?.has(item.item_id));
   }
-  for (const output of [payload?.output, payload?.response?.output]) {
+  return functionCallRequiresArgumentRewrite(item, lookups);
+}
+
+function embeddedFunctionArgumentIssues(payload, lookups, rawArgumentsDone = false) {
+  const issues = [];
+  const check = (item, field, rawArguments) => {
+    const diagnostic = {};
+    if (!jsonArgumentsAreUnambiguous(rawArguments, { allowEmpty: true, diagnostic })) {
+      issues.push({ item, field, rawArguments, diagnostic });
+    }
+  };
+  if (payload?.item?.type === "function_call" && !rawCodecItem(payload.item, lookups)) {
+    check(payload.item, "item", payload.item.arguments);
+  }
+  if (payload?.type === "response.function_call_arguments.done" && !rawArgumentsDone) {
+    check(payload, "arguments", payload.arguments);
+  }
+  for (const [field, output] of [["output", payload?.output], ["response.output", payload?.response?.output]]) {
     if (!Array.isArray(output)) continue;
-    if (!output.every(safeItem)) return false;
+    for (const item of output) {
+      if (item?.type === "function_call" && !rawCodecItem(item, lookups)) {
+        check(item, field, item.arguments);
+      }
+    }
   }
-  return true;
+  return issues;
 }
 
 // Non-streaming Responses return completed function calls in an `output`
@@ -3062,6 +3216,10 @@ export class NamespaceToolCallTransform extends Transform {
   #maxTrackedStateBytes;
   #rewriteDisabled = false;
   #semanticMutationCommitted = false;
+  // Ids of calls that opened as plain namespace restores. A later
+  // `response.function_call_arguments.done` names only the item id, so this is
+  // how its arguments inherit the relaxed rule from the call that opened it.
+  #plainRestoreCallIds = new Set();
   #requiresCodec = false;
   #lookups;
   #sessionModel;
@@ -3192,7 +3350,9 @@ export class NamespaceToolCallTransform extends Transform {
         this.push(body);
         return;
       }
-      if (!embeddedFunctionArgumentsAreUnambiguous(original, this.#lookups)) {
+      const argumentIssues = embeddedFunctionArgumentIssues(original, this.#lookups);
+      for (const issue of argumentIssues) logAmbiguousFunctionArguments(issue);
+      if (argumentIssues.some((issue) => argumentIssueRequiresRewrite(issue, this.#lookups, this.#plainRestoreCallIds))) {
         this.#rejectCodecPassthrough("ambiguous function arguments");
         this.push(body);
         return;
@@ -4280,8 +4440,23 @@ export class NamespaceToolCallTransform extends Transform {
           rawDoneMatch.state.sourceType === "custom_tool_call" &&
           !rawDoneMatch.state.codec)
       );
-      if (!embeddedFunctionArgumentsAreUnambiguous(event, this.#lookups, rawArgumentsDone)) {
+      const argumentIssues = embeddedFunctionArgumentIssues(
+        event,
+        this.#lookups,
+        rawArgumentsDone,
+      );
+      for (const issue of argumentIssues) logAmbiguousFunctionArguments(issue);
+      if (argumentIssues.some((issue) => argumentIssueRequiresRewrite(issue, this.#lookups, this.#plainRestoreCallIds))) {
         return this.#unsafeSseFrame(frame, "ambiguous function arguments");
+      }
+      if (
+        event?.type === "response.output_item.added" &&
+        event.item?.type === "function_call" &&
+        typeof event.item.id === "string" &&
+        isPlainNamespaceRestore(event.item, this.#lookups)
+      ) {
+        if (this.#plainRestoreCallIds.size >= 256) this.#plainRestoreCallIds.clear();
+        this.#plainRestoreCallIds.add(event.item.id);
       }
       const sourceEvent = event;
       const originalEventType = event?.type;
