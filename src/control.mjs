@@ -1238,9 +1238,11 @@ async function setLoginFreeMode(desired) {
   process.stdout.write(result.stdout);
 }
 
-async function setSignedRouting(desired) {
-  if (desired !== "on" && desired !== "off") {
-    throw new Error("Usage: control signed-routing <on|off>");
+async function setSignedRouting(desired, ...options) {
+  const preserveOpenai = desired === "on" &&
+    options.length === 1 && options[0] === "--preserve-root-openai";
+  if ((desired !== "on" && desired !== "off") || (options.length && !preserveOpenai)) {
+    throw new Error("Usage: control signed-routing on [--preserve-root-openai] | off");
   }
   if (desired === "on") {
     const { selectedConfiguredListedModels } = await import("./provider-selection.mjs");
@@ -1253,7 +1255,11 @@ async function setSignedRouting(desired) {
   const command = desired === "on" ? "signed-enable" : "signed-disable";
   const runConfig = (configCommand = command) => spawnSync(
     routerNodeBinary(),
-    [path.join(REPO_ROOT, "src", "config-manager.mjs"), configCommand],
+    [
+      path.join(REPO_ROOT, "src", "config-manager.mjs"),
+      configCommand,
+      ...(preserveOpenai && configCommand === "signed-enable" ? ["--preserve-root-openai"] : []),
+    ],
     {
       cwd: REPO_ROOT,
       env: { ...process.env, MODEL_ROUTER_TARGET: "codex" },
@@ -3612,7 +3618,7 @@ if (args.includes("--probe")) {
 } else if (args[0] === "auth-mode") {
   await setLoginFreeMode(args[1]);
 } else if (args[0] === "signed-routing") {
-  await setSignedRouting(args[1]);
+  await setSignedRouting(...args.slice(1));
 } else if (args[0] === "model-set") {
   await setLoginFreeModel(args[1]);
 } else if (args[0] === "router-default") {
