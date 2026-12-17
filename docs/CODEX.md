@@ -276,6 +276,29 @@ in protected state and restored when the switch is turned off. Normal updates
 and catalog refreshes do not silently opt an existing installation into this
 provider switch.
 
+#### Keep the built-in provider for composer predictions
+
+Some Codex Desktop versions skip [composer predictions](https://help.openai.com/en/articles/20001601-composer-predictions-in-codex)
+when the thread provider differs from `openai`, even for a native GPT model.
+If your profile uses the built-in provider and you have an external provider
+configured, enable signed routing from the Router checkout with:
+
+```sh
+./bin/control signed-routing on --preserve-root-openai
+```
+
+If signed routing is already using `codex-router-signed`, run
+`./bin/control signed-routing off` first. Use the same `CODEX_HOME` and Router
+state directory for both commands. The flag refuses a custom provider.
+It keeps the managed `openai_base_url` and merged catalog, so requests still
+pass through Router. It does not isolate accounts or bypass native redirect.
+
+Restart Desktop and start a new thread with a supported native model.
+Existing threads can retain their provider. A prediction can be skipped
+even when eligible. Some clients reject prefixed external model IDs with
+the built-in provider. To restore the standard transport, run
+`./bin/control signed-routing off` followed by `./bin/control signed-routing on`.
+
 The optional native redirect is independent of this switch and of model
 failover. If native redirect is set, every unmatched native GPT turn that
 reaches the router continues to use its configured external route until

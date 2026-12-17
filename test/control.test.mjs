@@ -19,9 +19,9 @@ import { userModelEntry } from "../src/user-models.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-function writeSignedOutCodexStub(directory) {
+function writeCodexStub(directory, { signedIn = false } = {}) {
   const windows = process.platform === "win32";
-  const target = path.join(directory, windows ? "codex-signed-out.cmd" : "codex-signed-out");
+  const target = path.join(directory, windows ? "codex-stub.cmd" : "codex-stub");
   const catalog = JSON.stringify({
     models: [{
       slug: "gpt-5.6-sol",
@@ -33,8 +33,8 @@ function writeSignedOutCodexStub(directory) {
   writeFileSync(
     target,
     windows
-      ? `@echo off\r\n@if "%~1"=="debug" (\r\n  @echo ${catalog}\r\n  @exit /b 0\r\n)\r\n@echo Not logged in 1>&2\r\n@exit /b 1\r\n`
-      : `#!/bin/sh\nif [ "$1" = "debug" ]; then\n  printf '%s\\n' '${catalog}'\n  exit 0\nfi\necho 'Not logged in' >&2\nexit 1\n`,
+      ? `@echo off\r\n@if "%~1"=="debug" (\r\n  @echo ${catalog}\r\n  @exit /b 0\r\n)\r\n@exit /b ${signedIn ? 0 : 1}\r\n`
+      : `#!/bin/sh\nif [ "$1" = "debug" ]; then\n  printf '%s\\n' '${catalog}'\n  exit 0\nfi\nexit ${signedIn ? 0 : 1}\n`,
     { mode: 0o755 },
   );
   if (!windows) chmodSync(target, 0o755);
@@ -636,7 +636,7 @@ test("Cursor client disconnect uses the Node uninstall path on every platform", 
 
 test("login-free control selects a ready external model and restores Codex defaults", () => {
   const stateDir = mkdtempSync(path.join(os.tmpdir(), "control-login-free-"));
-  const signedOutCodex = writeSignedOutCodexStub(stateDir);
+  const signedOutCodex = writeCodexStub(stateDir);
   writeFileSync(path.join(stateDir, "config.toml"), `model = "gpt-5.6-sol"\n`, {
     mode: 0o600,
   });
@@ -921,6 +921,49 @@ test("model-set switches the login-free model and rejects unavailable models", (
     );
   } finally {
     rmSync(stateDir, { recursive: true, force: true });
+  }
+});
+
+test("signed routing can preserve the built-in provider for composer predictions", () => {
+  const home = mkdtempSync(path.join(os.tmpdir(), "control-predictions-"));
+  const config = path.join(home, "config.toml");
+  const write = (name, value) => writeFileSync(path.join(home, name), value, { mode: 0o600 });
+  try {
+    write("enabled-providers.json", JSON.stringify({ version: 1, providers: ["deepseek"] }));
+    write("deepseek-api-key.secret", "test-provider-key\n");
+    write("caller-secret", "test-control-caller-capability-with-sufficient-length\n");
+    const env = {
+      ...process.env,
+      CODEX_HOME: home,
+      CODEX_BIN: writeCodexStub(home, { signedIn: true }),
+      MODEL_ROUTER_TARGET: "codex",
+      MODEL_ROUTER_STATE_DIR: home,
+      CODEX_ROUTER_STATE_DIR: home,
+    };
+    const run = (...args) => JSON.parse(execFileSync(process.execPath,
+      [path.join(root, "src", "control.mjs"), "signed-routing", ...args],
+      { cwd: root, encoding: "utf8", env, stdio: "pipe" }));
+    const flag = "--preserve-root-openai";
+    const custom = 'model_provider = "custom"\n';
+    write("config.toml", custom);
+    assert.throws(() => run("on", flag), /only be restored from the OpenAI provider/);
+    assert.equal(readFileSync(config, "utf8"), custom);
+    write("config.toml", 'model = "gpt-5.6-sol"\n');
+    const active = run("on", flag);
+    assert.equal(active.model_provider, "openai");
+    const catalog = JSON.parse(readFileSync(path.join(home, "merged-models.json"), "utf8"));
+    assert.ok(catalog.models.some((model) => model.slug === "gpt-5.6-sol"));
+    assert.ok(catalog.models.some((model) => model.slug.startsWith("deepseek/")));
+    assert.equal(active.signed_provider_mode, "root-openai");
+    assert.equal(active.signed_routing_managed, true);
+    assert.match(readFileSync(config, "utf8"), /^openai_base_url = /m);
+    assert.doesNotMatch(readFileSync(config, "utf8"), /\[model_providers\.openai\]/);
+    assert.equal(run("on", flag).signed_provider_mode, "root-openai");
+    assert.throws(() => run("off", flag), /Usage/);
+    assert.equal(run("off").signed_routing, false);
+    assert.equal(run("on").model_provider, "codex-router-signed");
+  } finally {
+    rmSync(home, { recursive: true, force: true });
   }
 });
 
