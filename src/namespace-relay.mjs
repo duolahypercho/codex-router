@@ -3931,10 +3931,11 @@ export class NamespaceToolCallTransform extends Transform {
   #customDeltaMismatch(state, inputFingerprint) {
     if (state.codec) return undefined; // Source JSON is checked separately; no patch delta was emitted.
     if (!state.sawArgumentDelta) return undefined;
-    // LiteLLM keeps arguments that are not a leading `content` wrapper verbatim,
-    // so the incremental decoder cannot follow them. When it emitted no input
-    // text, the client saw nothing the completed input could contradict.
-    if (state.sourceType === "custom_tool_call" && state.deltaCharacters === 0) return undefined;
+    // The incremental decoder only follows the exact leading wrapper. When it
+    // emitted no input text, the client saw nothing the completed input could
+    // contradict. This covers LiteLLM's verbatim custom arguments and bridged
+    // function calls whose JSON puts another member before the expected wrapper.
+    if (state.deltaCharacters === 0) return undefined;
     if (
       state.deltaState.invalid ||
       !state.deltaState.opened ||
