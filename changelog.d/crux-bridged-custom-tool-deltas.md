@@ -1,0 +1,1 @@
+- **Bridged custom-tool calls relay completed input when delta decoding yields no safe text.** Providers such as Command Code's Crux Alpha can emit another JSON member before the freeform `input` property. The relay withholds those incremental deltas until completion instead of failing the whole turn after it has already committed namespace output.
