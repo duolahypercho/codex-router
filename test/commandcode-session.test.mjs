@@ -180,6 +180,36 @@ test("Command Code session IDs are provider-scoped, stable, and sanitized", () =
   });
   assert.match(invalid, UUID_RE);
   assert.notEqual(invalid, "bad\nvalue");
+  for (const controlValue of ["\tunsafe", "unsafe\r", "unsafe\u0000id"]) {
+    const rejected = resolveCommandCodeSessionId({
+      headers: { [COMMANDCODE_SESSION_HEADER]: controlValue },
+      body: { messages: CHAT_BASE },
+    });
+    assert.match(rejected, UUID_RE, `control characters reject ${JSON.stringify(controlValue)}`);
+    assert.notEqual(rejected, controlValue.trim());
+  }
+  assert.equal(
+    resolveCommandCodeSessionId({
+      headers: { [COMMANDCODE_SESSION_HEADER]: " router-session-spaces " },
+    }),
+    "router-session-spaces",
+    "ordinary surrounding spaces retain the existing trim behavior",
+  );
+
+  const opaqueThread = resolveCommandCodeSessionId({
+    headers: { "x-codex-thread-id": "ThreadA" },
+    body: { messages: CHAT_BASE },
+  });
+  assert.equal(
+    opaqueThread,
+    resolveCommandCodeSessionId({ headers: { "x-thread-id": "ThreadA" } }),
+    "recognized thread aliases produce the same stable identity",
+  );
+  assert.notEqual(
+    opaqueThread,
+    resolveCommandCodeSessionId({ headers: { "x-thread-id": "threada" } }),
+    "opaque thread identity remains case-sensitive",
+  );
 
   const bodyAnchor = resolveCommandCodeSessionId({
     body: { messages: CHAT_BASE },
@@ -218,6 +248,8 @@ test("Command Code header injection wins, strips raw aliases, and is provider-sc
     "Session-Id": THREAD_A,
     "commandcode-session-id": "stale",
     "x-session-id": "raw-alias",
+    "x-thread-id": "opaque-thread",
+    "x-codex-thread-id": "another-raw-alias",
   };
   assert.equal(
     applyCommandCodeSessionHeaders(headers, {

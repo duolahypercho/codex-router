@@ -14,6 +14,7 @@ export const COMMANDCODE_SESSION_FALLBACKS = Object.freeze({
 const COMMANDCODE_SESSION_HEADER_LOWER = COMMANDCODE_SESSION_HEADER.toLowerCase();
 const MAX_SESSION_ID_LENGTH = 256;
 const SAFE_SESSION_ID = /^[\x21-\x7e]+$/;
+const CANONICAL_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const COMMANDCODE_PROVIDER_IDS = new Set([
   "commandcode",
   "commandcode-messages",
@@ -26,6 +27,8 @@ const RAW_SESSION_HEADERS = new Set([
   "session-id",
   "session_id",
   "thread-id",
+  "x-thread-id",
+  "x-codex-thread-id",
   "x-codex-parent-thread-id",
   "x-codex-turn-metadata",
   "x-session-id",
@@ -49,6 +52,7 @@ function headerValue(headers, wanted) {
 
 function safeSessionId(value) {
   if (typeof value !== "string") return undefined;
+  if (/[\x00-\x1f\x7f]/.test(value)) return undefined;
   const text = value.trim();
   if (
     !text ||
@@ -130,11 +134,15 @@ function stableSessionId(seed) {
 }
 
 function namedSessionSeed(headers) {
+  for (const name of ["x-codex-thread-id", "x-thread-id"]) {
+    const value = safeSessionId(headerValue(headers, name));
+    if (value) return CANONICAL_UUID.test(value) ? value.toLowerCase() : value;
+  }
   const threadId = threadIdFromHeaders(headers);
   if (threadId) return threadId.toLowerCase();
   for (const name of ["thread-id", "session-id", "session_id"]) {
     const value = safeSessionId(headerValue(headers, name));
-    if (value) return value.toLowerCase();
+    if (value) return CANONICAL_UUID.test(value) ? value.toLowerCase() : value;
   }
   return undefined;
 }
