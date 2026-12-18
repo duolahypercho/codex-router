@@ -245,6 +245,11 @@ import {
   threadIdFromHeaders,
 } from "./codex-session-names.mjs";
 import {
+  COMMANDCODE_SESSION_HEADER,
+  isCommandCodeProvider,
+  resolveCommandCodeSessionId,
+} from "./commandcode-session.mjs";
+import {
   contextLengthFailure,
   gatewayErrorStatus,
   translateGatewayError,
@@ -1082,6 +1087,41 @@ function routedHeaders() {
     "Content-Type": "application/json",
     "Accept-Encoding": "identity",
     "User-Agent": `codex-router/${VERSION}`,
+  };
+}
+
+// Command Code requires a stable session ID on Provider API requests. Send a
+// provider-scoped derivative rather than the caller's raw Codex thread headers.
+// LiteLLM forwards the body's extra_headers field to the API forwarder; the
+// direct Responses route can carry the header itself.
+function commandCodeRequest(payload, route, request, originalPayload = payload) {
+  const headers = routedHeaders();
+  if (!isCommandCodeProvider(providerForModel(route))) {
+    return { payload, headers };
+  }
+  const sessionId = resolveCommandCodeSessionId({
+    headers: request.headers,
+    body: originalPayload,
+  });
+  if (routeExecution(route, { providerForModel }).transport === "direct-responses") {
+    headers[COMMANDCODE_SESSION_HEADER] = sessionId;
+    return { payload, headers };
+  }
+  const extraHeaders = payload.extra_headers &&
+    typeof payload.extra_headers === "object" &&
+    !Array.isArray(payload.extra_headers)
+    ? Object.fromEntries(
+        Object.entries(payload.extra_headers).filter(
+          ([name]) => name.toLowerCase() !== COMMANDCODE_SESSION_HEADER.toLowerCase(),
+        ),
+      )
+    : {};
+  return {
+    payload: {
+      ...payload,
+      extra_headers: { ...extraHeaders, [COMMANDCODE_SESSION_HEADER]: sessionId },
+    },
+    headers,
   };
 }
 
@@ -3093,7 +3133,8 @@ async function summarizeWith(
   // is unrelated to the compaction body.
   if (rejectsWebSearchOptions(route)) delete body.web_search_options;
   const searchCompatibility = routedSearchCompatibility(body, route);
-  const serialized = JSON.stringify(searchCompatibility.payload);
+  const commandCode = commandCodeRequest(searchCompatibility.payload, route, request, payload);
+  const serialized = JSON.stringify(commandCode.payload);
   // Candidate capability may depend on a sidecar credential or binding that
   // changed while image bridging was in flight. Preserve both the mode used
   // to construct this exact body and the live mode at the send boundary: a
@@ -3106,10 +3147,10 @@ async function summarizeWith(
   }
   // Compaction is another hop on the route's transport: a Grok summary can
   // reason for as long as a turn, so it uses the same long-idle pool.
-  observation?.prepared(searchCompatibility.payload, route);
+  observation?.prepared(commandCode.payload, route);
   const upstream = await (observation?.fetch ?? fetchForRoute)(route, routedResponsesTarget(route), {
     method: "POST",
-    headers: routedHeaders(),
+    headers: commandCode.headers,
     body: serialized,
     signal,
   });
@@ -3696,6 +3737,7 @@ function observeSubagentOutcome(request, route, status, options = {}) {
 // `agedInput`. The tool list is a local, and the input array is copied before
 // anything rewrites it.
 async function buildRoutedRequest({ request, payload, route, agedInput }) {
+  const originalPayload = payload;
   const searchCompatibility = routedSearchCompatibility(payload, route);
   payload = searchCompatibility.payload;
   let namespacesFlattened = false;
@@ -4083,12 +4125,13 @@ async function buildRoutedRequest({ request, payload, route, agedInput }) {
   // Responses-to-Chat boundary so the bridge cannot retain an earlier effort.
   routed = grokBridgeRequest(routed, route, request);
   const usageDiagnostics = routedUsageDiagnostics(routed, route);
+  const commandCode = commandCodeRequest(routed, route, request, originalPayload);
   return {
-    body: Buffer.from(JSON.stringify(routed), "utf8"),
+    body: Buffer.from(JSON.stringify(commandCode.payload), "utf8"),
     usageDiagnostics,
     providerTools: routed.tools,
     target: routedResponsesTarget(route),
-    headers: routedHeaders(),
+    headers: commandCode.headers,
     // The exact mode used while constructing this body. Failover compares it
     // with the immutable source contract as well as live state immediately
     // before send, so transient sidecar changes cannot validate stale bytes.

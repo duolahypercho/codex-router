@@ -71,6 +71,11 @@ import {
   recordCommandCodeRoute,
 } from "./commandcode-plan.mjs";
 import { relayCommandCodeGenerate } from "./commandcode-relay.mjs";
+import {
+  applyCommandCodeSessionHeaders,
+  isCommandCodeProvider,
+  resolveCommandCodeSessionId,
+} from "./commandcode-session.mjs";
 import { VERSION } from "./version.mjs";
 import { installStableFetchTransport } from "./fetch-transport.mjs";
 import { zaiCacheUsageTransform } from "./zai-cache-usage.mjs";
@@ -616,13 +621,6 @@ function isAnthropicClaude55(provider, model) {
         /claude-(?:opus|sonnet|haiku)-5-5(?:$|[^0-9])/i.test(id),
     )
   );
-}
-
-// Both Command Code entries -- the chat-completions catalog and the Messages
-// variant that carries the Claude models -- reach the same account, so both
-// answer to the same plan entitlement and the same fallback route.
-function isCommandCodeProvider(provider) {
-  return provider?.ownedBy === "commandcode";
 }
 
 // Gemini 3.x thinking models reject assistant tool calls whose reasoning
@@ -1616,7 +1614,15 @@ function normalizeBody(buffer, contentType, route) {
   };
 }
 
-function upstreamHeaders(requestHeaders, body, apiKey, provider, extraHeaders = {}, endpoint = provider) {
+function upstreamHeaders(
+  requestHeaders,
+  body,
+  apiKey,
+  provider,
+  extraHeaders = {},
+  endpoint = provider,
+  commandCodeSessionId,
+) {
   const headers = {};
   const providerIdentityHeaders = new Set([
     "copilot-integration-id",
@@ -1674,6 +1680,14 @@ function upstreamHeaders(requestHeaders, body, apiKey, provider, extraHeaders = 
     provider,
     requestHeaders,
     body,
+  });
+  // Command Code's Provider API requires its own session header. Keep it
+  // scoped to that provider and never forward the caller's raw Codex aliases.
+  applyCommandCodeSessionHeaders(headers, {
+    provider,
+    requestHeaders,
+    body,
+    sessionId: commandCodeSessionId,
   });
   // Content-Length is fetch's to compute. An explicit copy is at best
   // redundant, and the HTTP/1.1 dispatcher rejects the request outright
@@ -2025,6 +2039,12 @@ async function handleRequest(request, response) {
 
   const original = await readRequestBody(request);
   const normalized = normalizeBody(original, request.headers["content-type"], route);
+  const commandCodeSessionId = isCommandCodeProvider(normalized.provider)
+    ? resolveCommandCodeSessionId({
+        headers: request.headers,
+        body: normalized.body,
+      })
+    : undefined;
   const controller = new AbortController();
   request.once("aborted", () => controller.abort());
   response.once("close", () => {
@@ -2127,6 +2147,7 @@ async function handleRequest(request, response) {
       provider: normalized.provider,
       apiKey,
       baseUrl: providerBaseUrl(normalized.endpoint),
+      sessionId: commandCodeSessionId,
       response,
       signal: controller.signal,
       deferErrors,
@@ -2215,6 +2236,7 @@ async function handleRequest(request, response) {
             normalized.provider,
             attemptSession.headers,
             normalized.endpoint,
+            commandCodeSessionId,
           ),
           body: upstreamBody,
           signal: controller.signal,
@@ -2347,6 +2369,7 @@ async function handleRequest(request, response) {
         normalized.provider,
         session.headers,
         normalized.endpoint,
+        commandCodeSessionId,
       ),
       body: upstreamBody,
       signal: controller.signal,
@@ -2395,6 +2418,7 @@ async function handleRequest(request, response) {
         normalized.provider,
         session.headers,
         normalized.endpoint,
+        commandCodeSessionId,
       ),
       body: upstreamBody,
       signal: controller.signal,
