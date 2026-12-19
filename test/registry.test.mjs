@@ -99,6 +99,7 @@ test("provider registry exposes configured API and OAuth model families", () => 
       "commandcode/mimo-v2.6-pro",
       "commandcode/minimax-m2.7",
       "commandcode/minimax-m3",
+      "commandcode/muse-ember-1.1",
       "commandcode/muse-spark-1.2",
       "commandcode/muse-spark-1.3-contributor",
       "commandcode/muse-spark-1.3",
