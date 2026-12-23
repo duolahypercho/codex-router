@@ -2052,6 +2052,27 @@ test("non-streaming routed responses restore namespace calls before client dispa
   });
 });
 
+test("opencode Go DeepSeek V4.1 Flash replays client search and discovered tools on Chat", async () => {
+  const result = await scenario(false, {
+    requestPayload: (stream) => {
+      const payload = routedToolSearchHistoryPayload(stream, "opencode-go/deepseek-v4.1-flash");
+      payload.input.push({
+        type: "web_search_call", id: "ws_1", status: "completed",
+        action: { type: "search", query: "calendar documentation" },
+      });
+      return payload;
+    },
+    jsonBody: () => ({ id: "resp-flash", output: [] }),
+  });
+  const outgoing = result.gatewayBodies[0];
+  assert.equal(outgoing.model, "opencode-go-deepseek-v4-1-flash");
+  assert.ok(outgoing.tools.some((tool) => tool.name === "mcp__calendar__delete_event"));
+  assert.ok(outgoing.input.some((item) => item.type === "function_call" && item.name === "tool_search"));
+  assert.ok(outgoing.input.some((item) => item.type === "function_call_output" && item.call_id === "search-history-1"));
+  assert.ok(!outgoing.input.some((item) => item.type === "web_search_call"));
+  assert.match(JSON.stringify(outgoing.input), /calendar documentation/);
+});
+
 test("routed tool_search history declares discovered tools and restores their calls", async () => {
   const searchedCall = {
     type: "function_call",

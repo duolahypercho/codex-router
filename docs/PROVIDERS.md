@@ -83,7 +83,8 @@ grok login --oauth
 
 Other routed providers can use Codex's client-side (standalone) web search when
 the selected model has been verified for it. DeepSeek V4 Flash is enabled on
-its direct API and opencode Go routes. A compatible model declares
+its direct API and opencode Go routes. DeepSeek V4.1 Flash is enabled on its
+direct API and opencode Go routes. A compatible model declares
 `"searchTool": { "mode": "standalone" }` in its registry or user-model
 metadata. This capability is resolved from the selected model/provider pair;
 the managed Codex provider block enables the provider half of standalone

@@ -101,7 +101,7 @@ CLI 示例：
 
 ## 搜索
 
-Grok OAuth 使用供应商托管搜索。已验证的模型路由通过 `searchTool` 声明 Codex standalone 搜索。其他路由可显式绑定 Perplexity Search 侧车；绑定要求独立密钥及可信的公共 HTTPS 端点。
+Grok OAuth 使用供应商托管搜索。已验证的模型路由通过 `searchTool` 声明 Codex standalone 搜索。DeepSeek V4.1 Flash 的官方 API 与 opencode Go 路由均已启用此功能。其他路由可显式绑定 Perplexity Search 侧车；绑定要求独立密钥及可信的公共 HTTPS 端点。
 
 配置侧车：
 

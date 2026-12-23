@@ -31,9 +31,12 @@
         "text",
         "image"
       ],
+      "searchTool": {
+        "mode": "standalone"
+      },
       "requestProfile": "deepseek-thinking",
       "supportsReasoningSummaries": true,
-      "compHash": "deepseek-v4-1-flash-v1"
+      "compHash": "deepseek-v4-1-flash-v2"
     }
   ]
 }
