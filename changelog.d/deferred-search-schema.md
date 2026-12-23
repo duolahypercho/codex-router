@@ -1,0 +1,1 @@
+- **Client tool search** now returns registered deferred functions with their current argument schemas when a stored search result names the same tool.
