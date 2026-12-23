@@ -31,6 +31,8 @@ test("DeepSeek V4.1 Flash on opencode Go uses the renamed Chat Completions id", 
   assert.ok(model);
   assert.equal(model.provider, "opencode-go");
   assert.equal(model.upstreamModel, "deepseek-v4.1-flash");
+  assert.deepEqual(model.searchTool, { mode: "standalone" });
+  assert.equal(routedModel({ slug: "gpt-5.5" }, model).supports_search_tool, true);
   assert.equal(model.listed, true);
   assert.equal(model.requestProfile, "auto-tool-choice");
   assert.deepEqual(model.reasoningLevels.map(({ effort }) => effort), ["low", "high", "max"]);
