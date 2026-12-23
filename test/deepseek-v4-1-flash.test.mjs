@@ -20,10 +20,12 @@ test("DeepSeek V4.1 Flash on the direct API publishes its documented capabilitie
   assert.equal(model.contextWindow, 1_048_576);
   assert.ok(model.contextWindow - model.autoCompact >= MAX_EFFORT_DEFAULT_OUTPUT);
   assert.deepEqual(model.inputModalities, ["text", "image"]);
+  assert.deepEqual(model.searchTool, { mode: "standalone" });
   assert.notEqual(model.multiAgentVersion, "v2");
   const published = routedModel({ slug: "gpt-5.5" }, model);
   assert.equal(published.display_name, "DeepSeek V4.1 Flash (API)");
   assert.deepEqual(published.input_modalities, ["text", "image"]);
+  assert.equal(published.supports_search_tool, true);
 });
 
 test("DeepSeek V4.1 Flash on opencode Go uses the renamed Chat Completions id", () => {
