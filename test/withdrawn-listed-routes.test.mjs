@@ -128,3 +128,31 @@ test("resolveAvailabilityCache falls back only within the same endpoint", () => 
     undefined,
   );
 });
+
+test("a stale variant entry does not hide the owner's fresh catalog", () => {
+  const providers = providersMap([
+    ["owner", { baseUrl: "https://same.test/v1" }],
+    ["variant", { baseUrl: "https://same.test/v1", variantOf: "owner" }],
+    ["other-endpoint", { baseUrl: "https://other.test/v1", variantOf: "owner" }],
+  ]);
+  const stale = cache(["retired", "current"], STALE);
+  const entries = { owner: cache(["current"]), variant: stale, "other-endpoint": stale };
+  const resolve = (id, caches = entries) =>
+    resolveAvailabilityCache(id, { readCache: (key) => caches[key], providers, now: NOW });
+
+  assert.equal(resolve("variant"), entries.owner);
+  assert.deepEqual(
+    withdrawnListedRoutes(
+      [route("variant/retired", "variant", "retired"), route("variant/current", "variant", "current")],
+      { variant: resolve("variant") },
+      NOW,
+    ).map((entry) => entry.slug),
+    ["variant/retired"],
+  );
+  // Another endpoint's list proves nothing, and a stale entry beats none.
+  assert.equal(resolve("other-endpoint"), stale);
+  assert.equal(resolve("variant", { variant: stale }), stale);
+  // The variant's own answer still wins while it is fresh.
+  const fresh = cache(["retired"]);
+  assert.equal(resolve("variant", { ...entries, variant: fresh }), fresh);
+});

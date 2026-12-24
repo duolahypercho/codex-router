@@ -375,14 +375,16 @@ export function catalogEntryIsStale(fetchedAt, now = Date.now()) {
  * Go catalog on a different endpoint. Anything unresolved returns undefined
  * so the caller fails open.
  */
-export function resolveAvailabilityCache(providerId, { readCache = readProviderCatalogCache, providers } = {}) {
+export function resolveAvailabilityCache(providerId, { readCache = readProviderCatalogCache, providers, now = Date.now() } = {}) {
   const id = typeof providerId === "string" ? providerId : "";
   const direct = id ? readCache(id) : undefined;
-  if (direct) return direct;
+  // A stale entry settles nothing, so it must not hide the owner's fresh one:
+  // refreshes write the owner's list, and a variant's own can be months old.
+  if (direct && !catalogEntryIsStale(direct.fetchedAt, now)) return direct;
   const owner = providers?.get?.(id)?.variantOf;
-  if (typeof owner !== "string" || !owner) return undefined;
-  if (providers?.get?.(owner)?.baseUrl !== providers?.get?.(id)?.baseUrl) return undefined;
-  return readCache(owner);
+  if (typeof owner !== "string" || !owner) return direct;
+  if (providers?.get?.(owner)?.baseUrl !== providers?.get?.(id)?.baseUrl) return direct;
+  return readCache(owner) || direct;
 }
 
 /**
