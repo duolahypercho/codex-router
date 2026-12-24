@@ -5,6 +5,7 @@ import test from "node:test";
 import { renderCheckpoint } from "../src/compaction-checkpoint.mjs";
 import { EXACT_ROUTE_PROBE_HEADER } from "../src/exact-route-probe.mjs";
 import { compatibilityTest } from "../src/compatibility-test.mjs";
+import { normalizeOpenAIRequest } from "../src/openai-adapters.mjs";
 
 function jsonResponse(response, payload) {
   response.writeHead(200, { "Content-Type": "application/json" });
@@ -160,6 +161,29 @@ test("routed compatibility certification covers all five exact-route surfaces", 
     const marker = statelessInput[2].output;
     assert.match(marker, /^CODEX_ROUTER_TOOL_RESULT_[0-9a-f]{32}$/);
     assert.equal(JSON.stringify(statelessInput.slice(0, 2)).includes(marker), false);
+  } finally {
+    if (previousBaseUrl === undefined) delete process.env.CODEX_ROUTER_BASE_URL;
+    else process.env.CODEX_ROUTER_BASE_URL = previousBaseUrl;
+    await mock.close();
+  }
+});
+
+test("an effort probe sends a Responses provider only the nested spelling", async () => {
+  const mock = await startCompatibilityServer();
+  const previousBaseUrl = process.env.CODEX_ROUTER_BASE_URL;
+  process.env.CODEX_ROUTER_BASE_URL = mock.url;
+  try {
+    const result = await compatibilityTest("opencode-go-responses/gpt-5.6-luna", {
+      reasoningEffort: "high",
+    });
+    assert.equal(result.ok, true);
+    assert.equal(mock.requests.length, 5);
+    for (const entry of mock.requests) {
+      assert.deepEqual(entry.body.reasoning, { effort: "high" });
+      assert.equal("reasoning_effort" in entry.body, false);
+      // The adapter that refused the old probe accepts this one.
+      assert.equal(normalizeOpenAIRequest(entry.body).reasoning.effort, "high");
+    }
   } finally {
     if (previousBaseUrl === undefined) delete process.env.CODEX_ROUTER_BASE_URL;
     else process.env.CODEX_ROUTER_BASE_URL = previousBaseUrl;

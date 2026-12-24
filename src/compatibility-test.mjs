@@ -10,7 +10,7 @@ import {
 import { parseSseBlockEvent } from "./grok-oauth-turn.mjs";
 import { ResponseOutcomeObserver } from "./response-outcome.mjs";
 import { EXACT_ROUTE_PROBE_HEADER } from "./exact-route-probe.mjs";
-import { MODEL_BY_SLUG } from "./model-registry.mjs";
+import { MODEL_BY_SLUG, PROVIDERS } from "./model-registry.mjs";
 import { installedRouterBaseUrl } from "./smoke-test.mjs";
 
 const REASONING_EFFORTS = new Set([
@@ -48,13 +48,14 @@ async function request(suffix, body, timeoutMs = 180_000) {
   return { response, payload };
 }
 
-function reasoningFields(reasoningEffort) {
-  return reasoningEffort
-    ? {
-        reasoning: { effort: reasoningEffort },
-        reasoning_effort: reasoningEffort,
-      }
-    : {};
+function reasoningFields(model, reasoningEffort) {
+  if (!reasoningEffort) return {};
+  const reasoning = { effort: reasoningEffort };
+  // A Responses provider takes only the nested spelling: its adapter refuses a
+  // request carrying both, before the provider ever sees it.
+  const provider = PROVIDERS.get(MODEL_BY_SLUG.get(model)?.provider);
+  if (provider?.protocol === "openai-responses") return { reasoning };
+  return { reasoning, reasoning_effort: reasoningEffort };
 }
 
 async function basicResponse(model, reasoningEffort) {
@@ -63,7 +64,7 @@ async function basicResponse(model, reasoningEffort) {
     model,
     stream: false,
     input: `Reply with exactly ${marker} and nothing else.`,
-    ...reasoningFields(reasoningEffort),
+    ...reasoningFields(model, reasoningEffort),
   });
   const text = responseText(payload);
   return {
@@ -95,7 +96,7 @@ async function toolCall(model, reasoningEffort) {
       },
     ],
     tool_choice: "required",
-    ...reasoningFields(reasoningEffort),
+    ...reasoningFields(model, reasoningEffort),
   });
   const call = (payload?.output || []).find(
     (item) => item?.type === "function_call" && item?.name === "codex_router_probe",
@@ -126,7 +127,7 @@ async function streaming(model, reasoningEffort) {
       model,
       stream: true,
       input: `Reply with exactly ${marker} and nothing else.`,
-      ...reasoningFields(reasoningEffort),
+      ...reasoningFields(model, reasoningEffort),
     }),
     signal: AbortSignal.timeout(180_000),
   });
@@ -212,7 +213,7 @@ async function statelessToolResult(model, reasoningEffort) {
         strict: true,
       },
     ],
-    ...reasoningFields(reasoningEffort),
+    ...reasoningFields(model, reasoningEffort),
   });
   const text = responseText(payload);
   const markerReceived = text.includes(marker);
@@ -266,7 +267,7 @@ async function compaction(model, reasoningEffort) {
         }],
       },
     ],
-    ...reasoningFields(reasoningEffort),
+    ...reasoningFields(model, reasoningEffort),
   });
   const checkpoint = compactionCheckpoint(payload);
   const markerReceived = checkpoint?.orientation?.objective?.includes(marker) === true;
@@ -331,7 +332,8 @@ Runs billed live checks for text, streaming, tool calling, stateless tool-result
 replay, and compaction through the installed router. Both --live and --yes are
 required to prevent accidental provider charges. --quick runs only the basic
 response check. --effort sends both Codex effort spellings so a model-scoped
-request profile is exercised on the live route.
+request profile is exercised on the live route; a Responses provider gets only
+the nested one, which is all its adapter accepts.
 `);
     return;
   }
