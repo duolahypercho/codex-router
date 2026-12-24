@@ -217,6 +217,16 @@ export async function refreshCatalog({
 }
 
 async function main() {
+  const [argument] = process.argv.slice(2);
+  if (argument === "--help" || argument === "-h") {
+    process.stdout.write(`Usage: refresh-catalog
+
+Rebuilds the merged Codex model catalog from the native account, bundled, and
+external model lists. Takes no options. Fully quit and reopen Codex afterwards.
+`);
+    return;
+  }
+  if (argument !== undefined) throw new Error(`Unknown argument: ${argument}`);
   const { catalogOutput, nativeAccountRefresh } = await refreshCatalog();
   if (catalogOutput) process.stdout.write(catalogOutput);
   process.stdout.write(refreshCatalogCompletionMessage(nativeAccountRefresh));

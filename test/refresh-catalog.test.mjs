@@ -1,5 +1,10 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
 import {
   refreshCatalog,
@@ -248,4 +253,27 @@ test("pending refresh resumes and completes only with an alias for the same cano
       ["login-free-enable", "fresh-alias", "--complete-login-free-refresh"],
     ],
   ]);
+});
+
+test("the CLI answers help and refuses unknown arguments without refreshing", () => {
+  const home = mkdtempSync(path.join(os.tmpdir(), "refresh-catalog-help-"));
+  const script = fileURLToPath(new URL("../src/refresh-catalog.mjs", import.meta.url));
+  const run = (argument) => spawnSync(process.execPath, [script, argument], {
+    encoding: "utf8",
+    env: { ...process.env, HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, ".codex") },
+  });
+  try {
+    for (const flag of ["--help", "-h"]) {
+      const result = run(flag);
+      assert.equal(result.status, 0, result.stderr);
+      assert.match(result.stdout, /^Usage: refresh-catalog/);
+      assert.doesNotMatch(result.stdout, /catalogs refreshed/);
+    }
+    const unknown = run("--dry-run");
+    assert.equal(unknown.status, 1);
+    assert.match(unknown.stderr, /Unknown argument: --dry-run/);
+    assert.deepEqual(readdirSync(home), []);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
 });
