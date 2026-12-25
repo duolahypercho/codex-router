@@ -248,6 +248,16 @@ function sameProviderDiscoveryIdentity(left, right) {
     === providerDiscoveryIdentityFingerprint(right);
 }
 
+// TrustedRouter's complete list is larger than the discovery response limit and
+// includes image, video, speech, and embedding models. Its documented
+// `output_modalities` filter keeps to text-output models, which is what this
+// chat-completions route can call.
+export function modelCatalogUrl(provider, baseUrl) {
+  return provider?.id === "trustedrouter"
+    ? `${baseUrl}/models?output_modalities=text`
+    : `${baseUrl}/models`;
+}
+
 function discoveryEndpoint(identity) {
   const baseUrl = identity?.baseUrl || identity?.session?.apiServerUrl;
   return typeof baseUrl === "string" && baseUrl.trim() ? `${baseUrl.replace(/\/+$/, "")}/models` : undefined;
@@ -327,8 +337,9 @@ async function providerPayload(provider, identity) {
       fallback: OPENCODE_SESSION_FALLBACKS.discovery,
     });
   }
-  return fetchUntrustedModelCatalog(`${baseUrl}/models`, {
+  return fetchUntrustedModelCatalog(modelCatalogUrl(provider, baseUrl), {
     headers,
+    allowQuery: provider.id === "trustedrouter",
     allowPrivate: Boolean(provider.keyless),
   });
 }
