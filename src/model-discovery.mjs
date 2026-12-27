@@ -78,6 +78,10 @@ export function modelIds(payload, provider) {
         if (Array.isArray(endpointTypes)) return endpointTypes.includes("openai");
         return id.endsWith("-free");
       })
+    : provider?.id === "haryai"
+    // HaryAI's catalog also lists image, video, and audio models, and the image
+    // ones advertise "openai" too, so `model_type` is what tells them apart.
+    ? data.filter((item) => (item?.model_type ?? "text") === "text")
     : provider?.authProfile === "github-copilot"
     ? data.filter((item) =>
         typeof item?.id === "string" &&
