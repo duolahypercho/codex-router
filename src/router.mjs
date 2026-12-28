@@ -5133,10 +5133,10 @@ async function handleResponses(request, response, requestUrl) {
           const bounded = boundImagePayload(native.input, {
             maxBytes: NATIVE_IMAGE_PAYLOAD_BUDGET_BYTES,
             maxTokens: Infinity,
-            // Preserve the latest screen even if the tool returned several
-            // distinct captures that together exceed the backend's limit.
+            // Only historical captures are replaceable. Keep a pending tool
+            // batch intact even when it contains multiple screenshots.
             keepNewest: 1,
-            protectPending: false,
+            protectPending: true,
           });
           native.input = bounded.input;
           imageBudget = bounded.stats;
@@ -5232,21 +5232,21 @@ async function handleResponses(request, response, requestUrl) {
     // a completed rejection, so before relaying it, try the same turn with
     // progressively fewer older images. Never replay a response already sent
     // to Codex, and always preserve the newest capture.
-    if (!route && !compactV1 && !compactV2 && upstream.status === 400 &&
+    if (!route && !nativeWsSent && !compactV1 && !compactV2 && upstream.status === 400 &&
         imageBudget?.imageReferencesSeen > imageBudget?.imageReferencesDropped &&
         nothingRelayed(response)) {
       let rejection = await peekFailedBodyText(upstream, controller.signal);
       for (let attempt = 1;
         attempt <= IMAGE_REJECTION_MAX_RETRIES &&
         !controller.signal.aborted && nothingRelayed(response) &&
-        rejection.complete &&
+        !nativeWsSent && rejection.complete &&
         (isImagePayloadRejection({ status: upstream.status, bodyText: rejection.bodyText }) ||
           (upstream.status === 400 && rejection.bodyText.trim() === '{"detail":"Bad Request"}'));
         attempt += 1) {
         const limits = tighterImageBudget(imageBudget, { keepNewest: 1 });
         if (!limits) break;
         const bounded = boundImagePayload(nativePayload.input, {
-          ...limits, keepNewest: 1, protectPending: false,
+          ...limits, keepNewest: 1, protectPending: true,
         });
         if (bounded.stats.imageReferencesDropped === 0) break;
         nativePayload.input = bounded.input;
