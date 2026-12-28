@@ -242,6 +242,38 @@ test("native image 400 retries with fewer older screenshots", async () => {
   }
 });
 
+test("a later 5xx with identical Bad Request detail cannot authorize another image POST", async () => {
+  let attempts = 0;
+  const native = await mockServer(async (request, response) => {
+    await readBody(request);
+    attempts += 1;
+    response.writeHead(attempts === 1 ? 400 : 500, { "Content-Type": "application/json" });
+    response.end('{"detail":"Bad Request"}');
+  });
+  const stateDir = stateDirectory();
+  const routerPort = await openPort();
+  const router = startRouter({ nativePort: native.port, routerPort, stateDir });
+  try {
+    await waitFor(`${routerBase(routerPort)}/models`, router);
+    const input = Array.from({ length: 8 }, (_, index) => ({
+      type: "function_call_output", call_id: `capture-${index}`,
+      output: [{ type: "input_image", image_url: `data:image/jpeg;base64,${"B".repeat(400)}${index}` }],
+    }));
+    const result = await fetch(`${routerBase(routerPort)}/responses`, {
+      method: "POST",
+      headers: { Authorization: "Bearer caller", "Content-Type": "application/json" },
+      body: JSON.stringify({ model: "gpt-5.6-sol", input, stream: true }),
+    });
+    assert.equal(result.status, 500);
+    assert.equal(await result.text(), '{"detail":"Bad Request"}');
+    assert.equal(attempts, 2);
+  } finally {
+    await stopChild(router);
+    await closeServer(native.server);
+    rmSync(stateDir, { recursive: true, force: true });
+  }
+});
+
 test("default POST policy never replays after the origin consumed and executed the request", async () => {
   let executions = 0;
   const native = await mockServer(async (request, response) => {

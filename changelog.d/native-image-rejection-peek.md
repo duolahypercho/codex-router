@@ -1,0 +1,1 @@
+- **A rejected image request can once again retry with fewer old screenshots.** The native retry path now reads the complete error body from the bounded peek and checks the current status on every attempt. A later server error cannot trigger another retry by repeating a generic bad-request message.
