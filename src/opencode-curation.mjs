@@ -320,6 +320,19 @@ function withdrawnReason(upstreamModel) {
 }
 
 const CURATION_ROUTES = Object.freeze({
+  "xindu": Object.freeze({
+    providers: Object.freeze(["xindu", "xindu-responses"]),
+    protocols: Object.freeze(["Chat", "Responses"]),
+    responsesProvider: "xindu-responses",
+    responsesModels: Object.freeze(["gpt-6.3-astra"]),
+    primaryModels: Object.freeze([
+      "claude-opus-5-6",
+      "gemini-4-argon",
+      "gemini-4-carbon",
+      "gemini-4-hydrogen",
+      "gemini-4-neon",
+    ]),
+  }),
   "commandcode": Object.freeze({
     providers: Object.freeze(["commandcode", "commandcode-messages"]),
     protocols: Object.freeze(["Chat", "Messages"]),

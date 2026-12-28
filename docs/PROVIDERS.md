@@ -887,6 +887,13 @@ often for the repository to pin and live-verify individual entries:
 | OrcaRouter | `orca` | `https://api.orcarouter.ai/v1` |
 | Standard Compute | `standardcompute` | `https://api.stdcmpt.com/v1` |
 | LLMTR | `llmtr` | `https://llmtr.com/v1` |
+| Xindu ([Get API key](https://xindu.xyz)) | `xindu` | `https://xindu.xyz/v1` |
+
+Run `./bin/curate-models xindu` after setting your Xindu key. From the models
+your account lists, you can add `gpt-6.3-astra` via Responses or `claude-opus-5-6`,
+`gemini-4-argon`, `gemini-4-carbon`, `gemini-4-hydrogen` and `gemini-4-neon`
+via Chat Completions. Other IDs stay disabled for new selections until their
+protocol is known. Existing routes are preserved.
 
 AI/ML API uses `AIMLAPI_API_KEY` or a key stored through
 `./bin/model-router codex provider-key aimlapi set`. Run

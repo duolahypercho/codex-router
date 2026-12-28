@@ -39,6 +39,7 @@ import togetherLogo from "./assets/providers/together.png";
 import veniceLogo from "./assets/providers/venice.png";
 import xaiLogo from "./assets/providers/xai.png";
 import xiaomiLogo from "./assets/providers/xiaomi.svg";
+import xinduLogo from "./assets/providers/xindu.svg";
 import zaiLogo from "./assets/providers/zai.svg";
 
 export interface ProviderBrand {
@@ -48,6 +49,7 @@ export interface ProviderBrand {
   color: string;
   logo?: string;
   logoMode?: "mask" | "artwork";
+  apiKeyUrl?: string;
 }
 
 interface BrandableModel {
@@ -99,6 +101,7 @@ const BRANDS: Record<string, ProviderBrand> = {
   venice: { key: "venice", name: "Venice", shortName: "VE", color: "#0e2942", logo: veniceLogo },
   xai: { key: "xai", name: "xAI", shortName: "X", color: "#606060", logo: xaiLogo },
   xiaomi: { key: "xiaomi", name: "Xiaomi", shortName: "MI", color: "#ff6900", logo: xiaomiLogo },
+  xindu: { key: "xindu", name: "Xindu", shortName: "XD", color: "#f26322", logo: xinduLogo, logoMode: "artwork", apiKeyUrl: "https://xindu.xyz" },
   zai: { key: "zai", name: "Z.ai", shortName: "Z", color: "#1f63ec", logo: zaiLogo, logoMode: "artwork" },
 };
 
@@ -151,6 +154,8 @@ const PROVIDER_BRANDS: Record<string, string> = {
   venice: "venice",
   vertex: "google",
   "xiaomi-mimo": "xiaomi",
+  xindu: "xindu",
+  "xindu-responses": "xindu",
   "zai-api": "zai",
   "zai-coding": "zai",
 };

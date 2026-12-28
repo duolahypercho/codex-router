@@ -11,7 +11,7 @@ test("provider and model-maker branding covers remote and local catalog families
   const tray = await readFile(new URL("apps/macos/ModelRouterTray/Sources/IslandOverlay.swift", root), "utf8");
   const traySources = await readFile(new URL("apps/macos/ModelRouterTray/Resources/PROVIDER-ICON-SOURCES.md", root), "utf8");
 
-  for (const asset of ["cognition", "deepreinforce", "kilo", "lmstudio", "nanogpt", "poolside", "tencent"]) {
+  for (const asset of ["cognition", "deepreinforce", "kilo", "lmstudio", "nanogpt", "poolside", "tencent", "xindu"]) {
     assert.match(branding, new RegExp(`assets/providers/${asset}\\.svg`), `${asset} logo is not bundled`);
     assert.match(sources, new RegExp(`${asset}\\.svg`), `${asset} source is not recorded`);
   }

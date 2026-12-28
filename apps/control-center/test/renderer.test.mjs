@@ -117,6 +117,7 @@ const bridgeSource = String.raw`
     enabledProviders: ["deepseek", "opencode-free", "opencode-go"],
     providers: [
       { id: "deepseek", displayName: "DeepSeek", kind: "api" },
+      { id: "xindu", displayName: "Xindu", kind: "api" },
       { id: "kilo-free", displayName: "Kilo Free", kind: "anonymous" },
       ...oxProviders.map(({ id, displayName, kind }) => ({ id, displayName, kind })),
     ],
@@ -187,6 +188,7 @@ const bridgeSource = String.raw`
   };
   const providers = {
     providers: [
+      { id: "xindu", displayName: "Xindu", kind: "api", configured: false, action: "add-key" },
       {
         id: "deepseek",
         displayName: "DeepSeek",
@@ -260,6 +262,7 @@ const bridgeSource = String.raw`
   };
 
   window.routerControl = Object.freeze({
+    openExternal: async (url) => record("openExternal", url),
     platform: navigator.platform.toLowerCase().includes("mac") ? "darwin" : "linux",
     getSnapshot: async () => {
       await new Promise((resolve) => setTimeout(resolve, snapshotDelayMs));
@@ -984,7 +987,7 @@ test("the production renderer exposes model discovery and picker actions", { tim
     // chips, the rest behind one menu.
     const connections = page.locator(".pm-connections");
     await connections.waitFor();
-    assert.match(await connections.innerText(), /3 of 8 connected/);
+    assert.match(await connections.innerText(), /3 of 9 connected/);
     assert.deepEqual(
       (await connections.locator(".pm-chip:not(.pm-chip-add)").allTextContents()).map((text) => text.trim()).sort(),
       ["DeepSeek", "OpenCode Free", "opencode Go/Zen"].sort(),
@@ -995,7 +998,21 @@ test("the production renderer exposes model discovery and picker actions", { tim
     // An anonymous endpoint is not connected until it is explicitly enabled,
     // so it belongs with the providers still waiting for a connection.
     assert.match(await connectMenu.innerText(), /Kilo Free/);
-    assert.equal(await connectMenu.getByRole("menuitem").count(), 5);
+    assert.equal(await connectMenu.getByRole("menuitem").count(), 6);
+    await connectMenu.getByRole("menuitem", { name: /Xindu/ }).click();
+    const keyDialog = page.getByRole("dialog", { name: "Connect Xindu" });
+    const keyLink = page.getByRole("button", { name: "Get API key" });
+    await keyLink.press("Enter");
+    assert.deepEqual(
+      await page.evaluate(() => window.routerControlTest.calls().filter((call) => call.name === "openExternal")),
+      [{ name: "openExternal", args: ["https://xindu.xyz"] }],
+    );
+    assert.equal(await keyDialog.getByRole("button", { name: "Save credential" }).isDisabled(), true);
+    await page.keyboard.press("Escape");
+    await connections.getByRole("button", { name: "Connect provider", exact: true }).click();
+    await connectMenu.getByRole("menuitem", { name: /OpenRouter/ }).click();
+    await page.getByRole("dialog", { name: "Connect OpenRouter" }).waitFor();
+    assert.equal(await keyLink.count(), 0);
     await page.keyboard.press("Escape");
 
     // A single-route model's thinking menu opens below its definition-list

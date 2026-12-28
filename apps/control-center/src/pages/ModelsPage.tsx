@@ -1,8 +1,8 @@
 import { backendText } from "../backend-text";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Check, ChevronDown, ChevronLeft, ChevronRight, Filter, KeyRound, Link2, LoaderCircle, LogIn, MoreHorizontal, Pencil, Plus, SearchX, ShieldCheck, Trash2 } from "lucide-react";
+import { ArrowUpRight, Check, ChevronDown, ChevronLeft, ChevronRight, Filter, KeyRound, Link2, LoaderCircle, LogIn, MoreHorizontal, Pencil, Plus, SearchX, ShieldCheck, Trash2 } from "lucide-react";
 import { Badge, Button, CatalogSkeleton, Dialog, EmptyState, PageHeader, PanelSkeleton, SearchField, SkeletonBlock, Toggle } from "../components";
-import { BrandLogo, ProviderLogo, brandForModel } from "../provider-branding";
+import { BrandLogo, ProviderLogo, brandForModel, brandForProvider } from "../provider-branding";
 import { effortLabel, formatContext, formatDateTime } from "../lib";
 import {
   addPendingCatalogModels,
@@ -624,6 +624,7 @@ export function ModelsPage({ target, catalog, setup, usage, api, refreshing, dat
       />
       <CredentialDialog
         provider={credentialProvider}
+        openExternal={api?.openExternal}
         onSave={(provider, secret) => api
           ? runProviderCredentialAction(provider, t("models.action.saveCredential", { name: provider.displayName }), () => api.saveProviderCredential(provider.id, secret))
           : Promise.resolve()}
@@ -2051,9 +2052,15 @@ function AddModelsDialog({
   );
 }
 
-function CredentialDialog({ provider, onSave, onClose }: { provider: ProviderSetup | null; onSave: (provider: ProviderSetup, secret: string) => Promise<void>; onClose: () => void }) {
+function CredentialDialog({ provider, openExternal, onSave, onClose }: {
+  provider: ProviderSetup | null;
+  openExternal?: RouterControlApi["openExternal"];
+  onSave: (provider: ProviderSetup, secret: string) => Promise<void>;
+  onClose: () => void;
+}) {
   const t = useI18n();
   const [credential, setCredential] = useState("");
+  const apiKeyUrl = provider && !provider.generic ? brandForProvider(provider.id).apiKeyUrl : undefined;
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!provider || !credential.trim()) return;
@@ -2066,7 +2073,18 @@ function CredentialDialog({ provider, onSave, onClose }: { provider: ProviderSet
   return (
     <Dialog open={Boolean(provider)} title={provider?.configured ? t("models.credential.replace", { name: provider.displayName }) : t("models.credential.connect", { name: provider?.displayName || t("models.credential.provider") })} description={t("models.credential.description")} onClose={close}>
       <form className="pm-credential-form" onSubmit={(event) => void submit(event)}>
-        {provider ? <div className="pm-credential-provider"><ProviderLogo providerId={provider.id} displayName={provider.displayName} size="large" /><div><strong>{provider.displayName}</strong><small>{provider.id}</small></div></div> : null}
+        {provider ? (
+          <div className="pm-credential-provider">
+            <ProviderLogo providerId={provider.id} displayName={provider.displayName} size="large" />
+            <div><strong>{provider.displayName}</strong><small>{provider.id}</small></div>
+            {apiKeyUrl && openExternal ? (
+              <Button type="button" variant="ghost" onClick={() => void openExternal(apiKeyUrl)}>
+                {t("models.credential.getApiKey")}
+                <ArrowUpRight aria-hidden size={13} strokeWidth={1.7} />
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
         <label htmlFor="provider-credential">{backendText(provider?.credentialLabel, t) || t("models.credential.apiKey")}</label>
         <input id="provider-credential" type="password" value={credential} onChange={(event) => setCredential(event.target.value)} autoComplete="off" spellCheck={false} placeholder={t("models.credential.placeholder")} autoFocus />
         <p><Link2 aria-hidden size={13} strokeWidth={1.7} /> {t("models.credential.note")}</p>

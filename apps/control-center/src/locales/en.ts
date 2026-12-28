@@ -894,6 +894,7 @@ export const en = {
   "models.credential.provider": "provider",
   "models.credential.description": "The secret is sent once to the router's hidden standard-input prompt. It is never added to a command.",
   "models.credential.apiKey": "API key",
+  "models.credential.getApiKey": "Get API key",
   "models.credential.placeholder": "Enter credential",
   "models.credential.note": "The value is not placed in logs, command arguments, localStorage, or saved renderer state.",
   "models.credential.save": "Save credential",

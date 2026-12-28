@@ -42,6 +42,7 @@ hotlinked at runtime. Research was refreshed on 2026-08-29.
 | `huggingface.svg` | Hugging Face Router | https://huggingface.co/brand | https://cdn.simpleicons.org/huggingface |
 | `qwen.svg` | Qwen and Alibaba Plan | https://qwen.ai/ | https://cdn.simpleicons.org/qwen |
 | `xiaomi.svg` | Xiaomi MiMo models | https://www.mi.com/global/ | https://cdn.simpleicons.org/xiaomi |
+| `xindu.svg` | Xindu | https://xindu.xyz | Provider-supplied color SVG |
 | `venice.png` | Venice | https://venice.ai/ | https://venice.ai/apple-touch-icon.png (official touch icon, locally adapted to a white-on-transparent mask) |
 | `nousresearch.png` | Nous Research (Hermes) | https://nousresearch.com/ | https://nousresearch.com/apple-touch-icon.png (official touch icon, locally adapted to a white-on-transparent mask) |
 | `stealth.svg` | Codenamed preview models with no maker's mark of their own (Ox Alpha, Omen Alpha, Fugu Ultra, Inkling), and the user-defined Custom provider | n/a | Original artwork drawn for this repository; not a third-party mark |
