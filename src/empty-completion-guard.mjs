@@ -1,6 +1,7 @@
 import { Transform } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
 
+import { responseOutcomeFromPayload } from "./response-outcome.mjs";
 import { HeaderlessSseDetector } from "./sse-prefix.mjs";
 
 const MAX_PRECONTENT_BYTES = 1024 * 1024;
@@ -75,7 +76,9 @@ function isTerminalEvent(eventType, dataText) {
   );
 }
 
-const FAILURE_TERMINAL_EVENT_TYPES = new Set(["error", "response.failed", "response.incomplete"]);
+const FAILURE_TERMINAL_EVENT_TYPES = new Set([
+  "error", "response.error", "response.failed", "response.incomplete", "response.canceled", "response.cancelled",
+]);
 
 function sseFields(block) {
   let eventType = undefined;
@@ -91,10 +94,20 @@ function sseFields(block) {
   // data-only frames or the generic SSE message name; their JSON type has the
   // same meaning for content, liveness, failure and terminal suppression.
   const dataText = dataLines.length ? dataLines.join("\n") : undefined;
-  if ((!eventType || eventType === "message") && dataText && dataText !== "[DONE]") {
+  const generic = !eventType || eventType === "message";
+  if ((generic || isTerminalEvent(eventType, dataText)) && dataText && dataText !== "[DONE]") {
     try {
-      const type = JSON.parse(dataText)?.type;
-      if (typeof type === "string") eventType = type;
+      const payload = JSON.parse(dataText);
+      if (generic && typeof payload?.type === "string") eventType = payload.type;
+      // A gateway can wrap an unsuccessful response in a completion event.
+      // Match the outcome observer in both guards. Only the classification
+      // changes here, so the provider's original terminal reaches the client.
+      if (isTerminalEvent(eventType, dataText)) {
+        const outcome = responseOutcomeFromPayload({ type: eventType, response: payload?.response });
+        if (outcome === "failed" || outcome === "incomplete" || outcome === "canceled") {
+          eventType = `response.${outcome}`;
+        }
+      }
     } catch {
       // Malformed data remains indeterminate; never infer an empty turn.
     }

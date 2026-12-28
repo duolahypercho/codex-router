@@ -160,6 +160,9 @@ const TOOL_CALL_TURN = [
 
 test("a failure terminal is released at once instead of being held to a limit", async () => {
   for (const [label, prologue, failure] of [
+    ["typed canceled response", "", 'event: response.canceled\ndata: {"type":"response.canceled"}\n\n'],
+    ["untyped cancelled response", "", 'data: {"type":"response.cancelled"}\n\n'],
+    ["generic response error", "", 'event: message\ndata: {"type":"response.error"}\n\n'],
     ["typed error before any event", "", 'event: error\ndata: {"type":"error","error":{"message":"refused"}}\n\n'],
     ["untyped failed response", "", 'data: {"type":"response.failed","response":{"id":"r1","status":"failed"}}\n\n'],
     [
@@ -1019,5 +1022,29 @@ test("generic message frames preserve content, explicit failures and malformed u
     assert.equal(result.empty, false);
     assert.equal(result.suppressed, false);
     assert.equal(result.body, input);
+  }
+});
+
+test("a terminal with an unsuccessful nested outcome is never suppressed or retried", async () => {
+  for (const type of ["response.completed", "response.done"]) {
+    for (const status of ["incomplete", "failed", "cancelled", "canceled"]) {
+      for (const prefix of ["", "event: message\r\n", `event: ${type}\r\n`]) {
+        for (const prelude of ["", 'data: {"type":"response.reasoning_text.delta","delta":"…"}\n\n']) {
+          const body = JSON.stringify({ type, response: { status, output: [] } });
+          const input = Buffer.from(prelude + prefix + "data: " + body + "\r\n\r\n");
+          const guard = new EmptyCompletionGuard("text/event-stream");
+          const chunks = [];
+          await pipeline(
+            Readable.from(Array.from({ length: Math.ceil(input.length / 3) }, (_, i) => input.subarray(i * 3, i * 3 + 3))),
+            guard,
+            new EmptyCompletionTerminalGuard(guard, "text/event-stream"),
+            new Writable({ write(chunk, _encoding, done) { chunks.push(Buffer.from(chunk)); done(); } }),
+          );
+          assert.equal(guard.isEmpty(), false, `${type} / ${status}`);
+          assert.equal(guard.suppressedPrologue(), false);
+          assert.deepEqual(Buffer.concat(chunks), input);
+        }
+      }
+    }
   }
 });
