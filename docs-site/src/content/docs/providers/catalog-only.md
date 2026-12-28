@@ -34,7 +34,23 @@ Run `./bin/curate-models xindu` after setting your Xindu key. From the models
 your account lists, you can add `gpt-6.3-astra` via Responses or `claude-opus-5-6`,
 `gemini-4-argon`, `gemini-4-carbon`, `gemini-4-hydrogen` and `gemini-4-neon`
 via Chat Completions. Other IDs stay disabled for new selections until their
-protocol is known. Existing routes are preserved.
+protocol is known. Existing curated routes for unknown IDs keep their protocol.
+
+**Before upgrading**, run `./bin/model-router codex providers generic list`.
+A custom endpoint with either new built-in ID (`xindu` or `xindu-responses`)
+can prevent all custom endpoints from loading. For each match, run these
+steps with the old version of `./bin/model-router codex providers generic`.
+
+1. Check `show OLD`. Recreate the endpoint under an unused ID with
+   `add NEW --name NAME --base-url URL --adapter ADAPTER`. Preserve any custom
+   transport and headers. Verify the URL and adapter with `show NEW` before
+   entering any key.
+2. If the endpoint needs a key, use the hidden prompt in `credential NEW set`
+   and check `credential NEW status`. Restore each route with
+   `add-model NEW MODEL_ID`.
+3. Verify the replacement models and update any references to the old ID.
+   Only then use `remove OLD`. It deletes the old stored key, models and search
+   bindings.
 
 `devin-cli` is the OAuth exception to this API-key table. After `devin auth
 login`, the Control Center and `./bin/curate-models devin-cli` read the model
