@@ -7061,7 +7061,16 @@ async function handleRequest(request, response) {
 
   // Behind the caller capability, like every other local endpoint: the panel
   // reads the same data the tray does, so it is gated the same way.
-  if (isPanelRoute(route) && (await handlePanelRequest(request, response, route, { writeJson }))) {
+  if (
+    isPanelRoute(route) &&
+    (await handlePanelRequest(request, response, route, {
+      writeJson,
+      // The compatibility bridge cannot derive live activity from a static
+      // answer. Give it the same router-owned health function that serves the
+      // authenticated /health route.
+      routerHealth: healthPayload,
+    }))
+  ) {
     return;
   }
 

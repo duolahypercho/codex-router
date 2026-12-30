@@ -178,6 +178,50 @@ test("the panel tells the UI it is read-only over the same command bridge", asyn
   }
 });
 
+test("the browser panel reports the router's live activity through its bridge", async () => {
+  const activity = {
+    state: "generating",
+    activeCount: 2,
+    provider: "commandcode",
+    model: "commandcode/deepseek-v4.1-flash",
+    sessionName: "FPV motor design toolbox",
+    active: [
+      { id: "7", agentName: "physics_swarm", provider: "commandcode" },
+      { id: "8", agentName: "catalog_swarm", provider: "commandcode" },
+    ],
+  };
+  const routerHealth = async () => ({
+    ok: true,
+    service: "codex-router",
+    router: "ready",
+    version: "0.6.0",
+    degraded: [],
+    gateway: { reachable: true, enabled: true },
+    activity,
+  });
+  const { url, close } = await serve({ routerHealth });
+  try {
+    const response = await fetch(url("/panel/invoke"), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ command: "router_health", args: {} }),
+    });
+    assert.equal(response.status, 200);
+    const { value } = await response.json();
+    assert.deepEqual(value.activity, activity);
+    assert.equal(value.gateway.reachable, true);
+    // A caller that omits the live provider must never get the old invented
+    // healthy answer.
+    assert.deepEqual(panelLocalCommand("router_health")(), {
+      ok: false,
+      status: 0,
+      activity: { state: "offline", active: [], activeCount: 0 },
+    });
+  } finally {
+    await close();
+  }
+});
+
 // Two lists that describe one policy drift. This asserts they cannot: what the
 // panel advertises has to agree with what the gate actually permits, for every
 // command in the shared table.
