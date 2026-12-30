@@ -54,6 +54,27 @@ test("panel routes are recognised, and nothing else is", () => {
   assert.equal(isPanelRoute("/v1/responses"), false);
 });
 
+test("the browser panel marks the desktop activity pill unsupported", async () => {
+  const { url, close } = await serve();
+  try {
+    const response = await fetch(url("/panel/invoke"), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ command: "platform_info", args: {} }),
+    });
+    assert.equal(response.status, 200);
+    const { value } = await response.json();
+    assert.equal(value.shell, "web");
+    assert.equal(value.island, false);
+    assert.equal(value.islandSupported, false);
+    // The switch is part of the shared UI; its platform gate treats an absent
+    // field as supported, so this explicit false is what disables it.
+    assert.equal(panelLocalCommand("platform_info")().islandSupported, false);
+  } finally {
+    await close();
+  }
+});
+
 test("the panel serves the shared UI with the bridge injected", async () => {
   const { url, close } = await serve();
   try {
