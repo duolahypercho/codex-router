@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "models": [
+    {
+      "slug": "commandcode/muse-ember-1.1",
+      "gatewayModel": "commandcode-muse-ember-1-1",
+      "upstreamModel": "meta/muse-ember-1.1",
+      "provider": "commandcode",
+      "listed": true,
+      "displayName": "Muse Ember 1.1 (Command Code)",
+      "description": "Muse Ember 1.1 through the Command Code Provider API. Efficient multimodal model for high-volume tool calls, coding subtasks, extraction, and summarization.",
+      "priority": 130,
+      "defaultEffort": "high",
+      "reasoningLevels": [
+        {
+          "effort": "high",
+          "description": "Deep reasoning"
+        }
+      ],
+      "contextWindow": 1048576,
+      "autoCompact": 900000,
+      "inputModalities": [
+        "text",
+        "image"
+      ],
+      "requestProfile": "auto-tool-choice",
+      "compHash": "commandcode-muse-ember-1-1-v1"
+    }
+  ]
+}
