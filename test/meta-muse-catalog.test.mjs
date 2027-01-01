@@ -45,3 +45,24 @@ test("all seven hosted chat models remain available without fictitious specialty
   const ids = [...MODEL_BY_SLUG.values()].filter(m => m.provider === "meta" && m.listed).map(m => m.upstreamModel).sort();
   assert.deepEqual(ids, ["muse-ember-1.0", "muse-spark-1.1", "muse-spark-1.2", "muse-spark-1.2-contributor", "muse-spark-1.3", "muse-spark-1.3-contributor", "muse-wonder-1.0"]);
 });
+
+// Command Code serves Muse Ember 1.1 on its Chat route only: a live probe of
+// /provider/v1/messages answers "not supported on this endpoint", and a forced
+// tool_choice ("required" or a named function) is rejected with a 400 that
+// names no field while "auto" calls the tool. It therefore carries the same
+// shape as the Command Code Muse Spark 1.3 routes.
+test("Command Code Muse Ember 1.1 follows the Command Code Muse Spark route shape", () => {
+  const model = MODEL_BY_SLUG.get("commandcode/muse-ember-1.1");
+  const sibling = MODEL_BY_SLUG.get("commandcode/muse-spark-1.3");
+  assert.ok(model, "commandcode/muse-ember-1.1 is missing from the registry");
+  assert.equal(model.upstreamModel, "meta/muse-ember-1.1");
+  assert.equal(model.provider, "commandcode");
+  assert.equal(model.listed, true);
+  assert.equal(model.requestProfile, "auto-tool-choice");
+  for (const field of ["contextWindow", "autoCompact", "defaultEffort"]) {
+    assert.equal(model[field], sibling[field], field);
+  }
+  assert.deepEqual(model.reasoningLevels.map(({ effort }) => effort), ["high"]);
+  assert.deepEqual(model.inputModalities, ["text", "image"]);
+  assert.ok(!model.supportsReasoningSummaries);
+});
