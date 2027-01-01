@@ -25,6 +25,7 @@ often for the repository to pin and live-verify individual entries:
 | Google Gemini API | `gemini-api` | `https://generativelanguage.googleapis.com/v1beta/openai` |
 | GitHub Copilot | `github-copilot` | Account-specific GitHub Copilot endpoint |
 | Chutes | `chutes` | `https://llm.chutes.ai/v1` |
+| Morse | `morse` | `https://inference.trymorse.ai/v1` |
 | OrcaRouter | `orca` | `https://api.orcarouter.ai/v1` |
 | Standard Compute | `standardcompute` | `https://api.stdcmpt.com/v1` |
 | LLMTR | `llmtr` | `https://llmtr.com/v1` |
