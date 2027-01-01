@@ -896,6 +896,7 @@ export const zhTW = {
   "models.credential.provider": "供應商",
   "models.credential.description": "此密鑰只會傳送一次到路由器隱藏的標準輸入提示。它永遠不會加入指令中。",
   "models.credential.apiKey": "API 金鑰",
+  "models.credential.getApiKey": "取得 API 金鑰",
   "models.credential.placeholder": "輸入憑證",
   "models.credential.note": "此值不會放入記錄、指令參數、localStorage 或已儲存的渲染器狀態。",
   "models.credential.save": "儲存憑證",

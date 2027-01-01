@@ -849,6 +849,7 @@ export const zhCN = {
   "models.credential.provider": "服务商",
   "models.credential.description": "该密钥只会发送一次到路由器隐藏的标准输入提示。它绝不会出现在命令行中。",
   "models.credential.apiKey": "API 密钥",
+  "models.credential.getApiKey": "获取 API 密钥",
   "models.credential.placeholder": "输入凭据",
   "models.credential.note": "该值不会写入日志、命令行参数、localStorage 或保存的界面状态。",
   "models.credential.save": "保存凭据",

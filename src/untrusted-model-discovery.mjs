@@ -270,6 +270,9 @@ export function validateModelCatalogPayload(payload, {
   collectionFields = ["data", "models"],
   recordIdFields = ["id", "model", "upstreamId", "slug"],
 } = {}) {
+  // Some gateways return HTTP 200 and data: [] even on authentication errors.
+  // Reject the refresh without echoing provider text that may contain the key.
+  if (payload?.error) throw new Error("Provider returned an error in its model catalog.");
   const data = Array.isArray(payload)
     ? payload
     : collectionFields.map((field) => payload?.[field]).find(Array.isArray);

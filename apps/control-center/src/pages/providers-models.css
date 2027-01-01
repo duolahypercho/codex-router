@@ -242,6 +242,10 @@
   min-width: 0;
 }
 
+.pm-credential-provider > .button {
+  margin-inline-start: auto;
+}
+
 .pm-credential-provider strong {
   display: block;
   overflow: hidden;

@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "providers": [
+    {
+      "id": "xindu",
+      "displayName": "Xindu",
+      "kind": "openai-compatible",
+      "ownedBy": "xindu",
+      "baseUrl": "https://xindu.xyz/v1",
+      "baseUrlEnv": "XINDU_API_BASE_URL",
+      "credential": {
+        "environment": ["XINDU_API_KEY"],
+        "file": "xindu-api-key.secret",
+        "legacyFiles": [],
+        "keychainServices": ["codex-router-xindu"],
+        "prompt": "Xindu API key"
+      }
+    },
+    {
+      "id": "xindu-responses",
+      "displayName": "Xindu Responses",
+      "kind": "openai-compatible",
+      "ownedBy": "xindu",
+      "variantOf": "xindu",
+      "protocol": "openai-responses",
+      "baseUrl": "https://xindu.xyz/v1",
+      "baseUrlEnv": "XINDU_API_BASE_URL",
+      "credential": {
+        "environment": ["XINDU_API_KEY"],
+        "file": "xindu-api-key.secret",
+        "legacyFiles": [],
+        "keychainServices": ["codex-router-xindu"],
+        "prompt": "Xindu API key"
+      }
+    }
+  ]
+}

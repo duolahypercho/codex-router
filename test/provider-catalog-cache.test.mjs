@@ -268,6 +268,29 @@ test("a cache hit is rejected after an external account replacement", async () =
   assert.deepEqual(readProviderCatalogCache("deepseek").discovered, ["new-account-only-model"]);
 });
 
+test("an error envelope cannot pass as a model list or replace a working catalog", async (t) => {
+  const { discoverProviderModels } = await import("../src/model-discovery.mjs");
+  const discover = (payload) => discoverProviderModels("groq", {
+    refresh: true,
+    loadPayload: async () => payload,
+  });
+  const previousKey = process.env.GROQ_API_KEY;
+  t.after(() => {
+    if (previousKey === undefined) delete process.env.GROQ_API_KEY;
+    else process.env.GROQ_API_KEY = previousKey;
+  });
+  process.env.GROQ_API_KEY = "catalog-test-key";
+  await discover({ data: [{ id: "available" }] });
+  for (const data of [[], [{ id: "partial" }]]) {
+    await assert.rejects(
+      discover({ error: { message: "invalid key catalog-test-key" }, data }),
+      { message: "Provider returned an error in its model catalog." },
+    );
+  }
+  assert.deepEqual(readProviderCatalogCache("groq").discovered, ["available"]);
+  assert.deepEqual((await discover({ error: null, data: [] })).discovered, []);
+});
+
 test("a damaged or foreign cache document reads as a miss", () => {
   for (const contents of [
     "{",
