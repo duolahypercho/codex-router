@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "providers": [
+    {
+      "id": "trustedrouter",
+      "displayName": "TrustedRouter",
+      "kind": "openai-compatible",
+      "ownedBy": "trustedrouter",
+      "baseUrl": "https://api.trustedrouter.com/v1",
+      "baseUrlEnv": "TRUSTEDROUTER_API_BASE_URL",
+      "credential": {
+        "environment": [
+          "TRUSTEDROUTER_API_KEY"
+        ],
+        "file": "trustedrouter-api-key.secret",
+        "legacyFiles": [],
+        "keychainServices": [
+          "codex-router-trustedrouter"
+        ],
+        "prompt": "TrustedRouter API key"
+      }
+    }
+  ]
+}
