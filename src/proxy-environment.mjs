@@ -134,17 +134,20 @@ export function serviceProxyOptInProblem(recorded = recordedProxyEnvironment()) 
   };
 }
 
-// `@` before the first `/` is userinfo; after it, it is part of a path and
-// must be left alone. Proxy variables also hold bare `host:port` values and
-// comma-separated bypass lists, so this deliberately does not go through URL
-// parsing, which would reject them.
+// Userinfo runs up to the last `@` of the authority, which ends at the first
+// `/`, `?` or `#`; an `@` after that is part of the path or query and must be
+// left alone. The last `@`, not the first: a password holding a raw `@` is
+// split there by Node's URL parser, so the proxy works, and cutting at the
+// first one left the rest of the password in the shared copy. Proxy variables
+// also hold bare `host:port` values and comma-separated bypass lists, so this
+// deliberately does not go through URL parsing, which would reject them.
 function redactUserinfo(value) {
   const scheme = value.match(/^([a-z][a-z0-9+.-]*:\/\/)(.*)$/i);
   const rest = scheme ? scheme[2] : value;
-  const at = rest.indexOf("@");
+  const authorityEnd = rest.search(/[/?#]/);
+  const authority = authorityEnd === -1 ? rest : rest.slice(0, authorityEnd);
+  const at = authority.lastIndexOf("@");
   if (at === -1) return value;
-  const slash = rest.indexOf("/");
-  if (slash !== -1 && slash < at) return value;
   return `${scheme ? scheme[1] : ""}[REDACTED]@${rest.slice(at + 1)}`;
 }
 

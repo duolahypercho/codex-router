@@ -1,0 +1,1 @@
+- **A proxy password that contains a raw `@` no longer leaks into a support bundle.** Redaction cut the proxy URL's userinfo at its first `@`, so `http://user:p@ss@proxy:8080` was shared as `http://[REDACTED]@ss@proxy:8080`; it now ends at the last `@` before the host, where Node splits the URL too, and an `@` in the query is left alone as one in the path already was.
