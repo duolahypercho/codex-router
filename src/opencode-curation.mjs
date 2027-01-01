@@ -353,6 +353,7 @@ const CURATION_ROUTES = Object.freeze({
       "gpt-5.6-luna",
       "gpt-5.6-sol",
       "gpt-5.6-terra",
+      "meta/muse-ember-1.1",
       "meta/muse-spark-1.2",
       "meta/muse-spark-1.3",
       "meta/muse-spark-1.3-contributor",
