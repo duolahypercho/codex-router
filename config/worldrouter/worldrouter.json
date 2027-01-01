@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "providers": [
+    {
+      "id": "worldrouter",
+      "displayName": "WorldRouter",
+      "kind": "openai-compatible",
+      "ownedBy": "worldrouter",
+      "baseUrl": "https://inference-api.worldrouter.ai/v1",
+      "baseUrlEnv": "WORLDROUTER_API_BASE_URL",
+      "credential": {
+        "environment": [
+          "WORLDROUTER_API_KEY"
+        ],
+        "file": "worldrouter-api-key.secret",
+        "legacyFiles": [],
+        "keychainServices": [
+          "codex-router-worldrouter"
+        ],
+        "prompt": "WorldRouter API key"
+      }
+    }
+  ]
+}
