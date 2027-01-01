@@ -27,7 +27,10 @@ export function normalizeLocalModelTag(input) {
     if (parts.length < 2 || parts[0] === "search") {
       throw new Error("That URL does not contain an Ollama model tag.");
     }
-    candidate = parts[0] === "library" ? parts.slice(1).join("/") : parts.join("/");
+    // Only the model segment(s) name the tag. The variants list
+    // (`/library/<model>/tags`) and blob pages (`/<model>:<tag>/blobs/<digest>`)
+    // are links into the same model, not part of its name.
+    candidate = parts[0] === "library" ? parts[1] : parts.slice(0, 2).join("/");
   }
   // The page URL has no tag when it points at the family overview. Ollama's
   // explicit spelling is easier to compare with `ollama list`, so make latest
