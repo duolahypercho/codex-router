@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "models": [
+    {
+      "slug": "commandcode/flint-v1.1",
+      "gatewayModel": "commandcode-flint-v1-1",
+      "upstreamModel": "recursive/flint-v1.1:free",
+      "provider": "commandcode",
+      "listed": true,
+      "displayName": "Flint 1.1 (Command Code)",
+      "description": "Flint 1.1 through the Command Code Provider API. Free route with a 262,144-token text window. Availability and provider terms may change.",
+      "priority": 107,
+      "defaultEffort": "high",
+      "reasoningLevels": [
+        {
+          "effort": "high",
+          "description": "Adaptive reasoning"
+        }
+      ],
+      "contextWindow": 262144,
+      "autoCompact": 230000,
+      "inputModalities": [
+        "text"
+      ],
+      "isFree": true,
+      "compHash": "commandcode-flint-v1-1-v1"
+    }
+  ]
+}

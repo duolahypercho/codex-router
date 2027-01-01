@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "models": [
+    {
+      "slug": "commandcode/beam-contributor",
+      "gatewayModel": "commandcode-beam-contributor",
+      "upstreamModel": "reflection/beam-contributor:free",
+      "provider": "commandcode",
+      "listed": true,
+      "displayName": "Beam 1.0 Contributor (Command Code)",
+      "description": "Beam 1.0 Contributor through the Command Code Provider API. Free Contributor route with a 1,048,576-token window. Reflection's Contributor terms may allow prompts and outputs to improve its models.",
+      "priority": 106,
+      "defaultEffort": "high",
+      "reasoningLevels": [
+        {
+          "effort": "high",
+          "description": "Adaptive reasoning"
+        }
+      ],
+      "contextWindow": 1048576,
+      "autoCompact": 900000,
+      "inputModalities": [
+        "text"
+      ],
+      "isFree": true,
+      "compHash": "commandcode-beam-contributor-v1"
+    }
+  ]
+}
