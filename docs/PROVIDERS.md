@@ -870,6 +870,7 @@ often for the repository to pin and live-verify individual entries:
 | --- | --- | --- |
 | AbliteratedLLM | `abliteratedllm` | `https://api.abliteratedllm.dev/v1` |
 | AI/ML API | `aimlapi` | `https://api.aimlapi.com/v1` |
+| Atlara | `atlara` | `https://api.atlara.ai/v1` |
 | Atlas Cloud | `atlascloud` | `https://api.atlascloud.ai/v1` |
 | Runcrate | `runcrate` | `https://api.runcrate.ai/v1` |
 | Groq | `groq` | `https://api.groq.com/openai/v1` |

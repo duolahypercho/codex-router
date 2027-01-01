@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "providers": [
+    {
+      "id": "atlara",
+      "displayName": "Atlara",
+      "kind": "openai-compatible",
+      "ownedBy": "atlara",
+      "baseUrl": "https://api.atlara.ai/v1",
+      "baseUrlEnv": "ATLARA_API_BASE_URL",
+      "credential": {
+        "environment": [
+          "ATLARA_API_KEY"
+        ],
+        "file": "atlara-api-key.secret",
+        "legacyFiles": [],
+        "keychainServices": [
+          "codex-router-atlara"
+        ],
+        "prompt": "Atlara API key"
+      }
+    }
+  ]
+}
