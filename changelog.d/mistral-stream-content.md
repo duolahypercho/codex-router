@@ -1,0 +1,1 @@
+- **Mistral 5 Flash can now stream replies through LiteLLM.** The router separates thinking blocks from answer text so structured content no longer interrupts the response.
