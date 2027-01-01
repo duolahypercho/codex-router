@@ -888,6 +888,9 @@ often for the repository to pin and live-verify individual entries:
 | Standard Compute | `standardcompute` | `https://api.stdcmpt.com/v1` |
 | LLMTR | `llmtr` | `https://llmtr.com/v1` |
 
+[Rapid-MLX](LOCAL-MODELS.md#rapid-mlx) (`rapidmlx`) is keyless and local to
+Apple Silicon. Curate models from its running server at `http://127.0.0.1:8000/v1`.
+
 AI/ML API uses `AIMLAPI_API_KEY` or a key stored through
 `./bin/model-router codex provider-key aimlapi set`. Run
 `./bin/curate-models aimlapi` after connecting: discovery keeps only models

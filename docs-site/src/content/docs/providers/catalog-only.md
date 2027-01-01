@@ -29,6 +29,9 @@ often for the repository to pin and live-verify individual entries:
 | Standard Compute | `standardcompute` | `https://api.stdcmpt.com/v1` |
 | LLMTR | `llmtr` | `https://llmtr.com/v1` |
 
+[Rapid-MLX](../local-models/#rapid-mlx) (`rapidmlx`) is keyless and local to
+Apple Silicon. Curate models from its running server at `http://127.0.0.1:8000/v1`.
+
 `devin-cli` is the OAuth exception to this API-key table. After `devin auth
 login`, the Control Center and `./bin/curate-models devin-cli` read the model
 configuration available to that account through the installed Devin CLI; the

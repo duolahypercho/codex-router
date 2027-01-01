@@ -66,3 +66,15 @@ node src/vision-benchmark.mjs qwen2.5vl:3b
 ```
 
 agent-check は一時作業ディレクトリでツールタスクを二回実行して結果を報告します。画像モデルは既知の画像で文字や数字の精度を確認し、[Codex の画像ブリッジ](CODEX.md)で明示的に選択します。
+
+## Rapid-MLX
+
+Apple Silicon で Rapid-MLX を起動し、別のターミナルでプロバイダーを有効にしてチャットモデルを選びます。API キーは不要です。
+
+```sh
+rapid-mlx serve <model> --port 8000
+./bin/model-router codex providers enable rapidmlx
+./bin/curate-models rapidmlx
+```
+
+既定の URL は `http://127.0.0.1:8000/v1` です。別のループバック URL を使う場合は `MODEL_ROUTER_RAPIDMLX_BASE_URL` を設定します。

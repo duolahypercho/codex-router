@@ -1,0 +1,1 @@
+- **Rapid-MLX is now available as a local provider.** Enable `rapidmlx` and run `./bin/curate-models rapidmlx` to select models from the running server on your Apple Silicon Mac. No API key is required.

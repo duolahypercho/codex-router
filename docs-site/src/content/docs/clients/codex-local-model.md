@@ -18,6 +18,9 @@ The default endpoint is `http://127.0.0.1:1234/v1`. Set
 reads `/v1/models` and publishes only models explicitly chosen by the user.
 Ollama keeps its existing native route and local model controls.
 
+On Apple Silicon, [Rapid-MLX](../../providers/local-models/#rapid-mlx) also
+serves keyless local models. Curated models appear as `rapidmlx/<model-id>`.
+
 Models running on this machine can appear in Codex's picker like any other
 provider. They are labelled **experimental** there, and the label is earned:
 using a local model as the *vision reader* is reliable, but using one as a

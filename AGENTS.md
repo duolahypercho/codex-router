@@ -100,7 +100,9 @@ user.
    interactive terminal to choose models. Vertex uses Application Default
    Credentials from `gcloud auth application-default login` plus
    `./bin/control vertex set PROJECT_ID LOCATION` rather than an API key, and
-   it is never selected by `defaultProviderIds()`. If they did not specify and
+   it is never selected by `defaultProviderIds()`. `rapidmlx` is a keyless local
+   provider. Enable it explicitly and use `bin/curate-models rapidmlx` to pick
+   models from the running server. If they did not specify and
    credentials already exist, use
    `configured` rather than showing providers that cannot authenticate.
    `openrouter`, `venice`, and `nousresearch` also ship live-reviewed checked-in

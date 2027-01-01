@@ -1094,6 +1094,7 @@ struct ProviderIcon: View {
     if providerID == "qwen-plan" { return "qwen" }
     // Local models run through the same Ollama runtime the cloud tier uses.
     if providerID == "ollama-cloud" || providerID == "local" { return "ollama" }
+    if providerID == "rapidmlx" { return "rapidmlx" }
     if providerID == "clinepass" { return "cline" }
     if providerID == "minimax-token-plan" { return "minimax" }
     // Both StepFun regional platforms share the one StepFun mark.
@@ -1119,6 +1120,7 @@ struct ProviderIcon: View {
     if providerID.hasPrefix("zai-") { return "GLM" }
     if providerID == "qwen-plan" { return "Qwen" }
     if providerID == "ollama-cloud" { return "Ollama" }
+    if providerID == "rapidmlx" { return "Rapid-MLX" }
     if providerID.hasPrefix("commandcode") { return "Command Code" }
     if providerID == "github-copilot" { return "GitHub Copilot" }
     if providerID == "clinepass" { return "ClinePass" }

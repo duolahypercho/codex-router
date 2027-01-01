@@ -195,3 +195,19 @@ Checking a model uses one canonical tag. `devstral` and `devstral:latest` are
 the same weights, so checking or unchecking through either spelling affects the
 same entry, and selection files written by older versions are normalized on the
 next write.
+
+# Rapid-MLX
+
+[Rapid-MLX](https://github.com/raullenchai/Rapid-MLX) serves local models on
+Apple Silicon without an API key. Start the server in one terminal and run
+the router commands in another:
+
+```sh
+rapid-mlx serve <model> --port 8000
+./bin/model-router codex providers enable rapidmlx
+./bin/curate-models rapidmlx
+```
+
+Curation reads `/v1/models` from `http://127.0.0.1:8000/v1`. Pick a chat model
+to publish it as `rapidmlx/<model-id>`. Set `MODEL_ROUTER_RAPIDMLX_BASE_URL`
+if the server uses a different loopback URL.
