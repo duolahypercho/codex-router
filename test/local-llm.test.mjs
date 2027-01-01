@@ -52,6 +52,14 @@ test("Ollama model URLs normalize to explicit family and variant tags", () => {
     normalizeLocalModelTag("https://ollama.com/frob/deepseek-v4-flash:284b-a13b-mxfp4"),
     "frob/deepseek-v4-flash:284b-a13b-mxfp4",
   );
+  // Sub-pages of a model page link into the same model and must not leak
+  // their path segments into the tag.
+  assert.equal(normalizeLocalModelTag("https://ollama.com/library/gemma4/tags"), "gemma4:latest");
+  assert.equal(normalizeLocalModelTag("https://ollama.com/frob/deepseek-v4-flash/tags"), "frob/deepseek-v4-flash:latest");
+  assert.equal(
+    normalizeLocalModelTag("https://ollama.com/library/gemma4:12b/blobs/0123abcd"),
+    "gemma4:12b",
+  );
   assert.deepEqual(splitLocalModelTag("hf.co/acme/model:Q4_K_M"), {
     tag: "hf.co/acme/model:Q4_K_M",
     name: "hf.co/acme/model",

@@ -1,0 +1,1 @@
+- **Pasting an Ollama model's Tags page URL now resolves to that model.** `https://ollama.com/library/<model>/tags` (and blob sub-pages) used to become the invalid tag `<model>/tags:latest`; only the model segments are used now.
