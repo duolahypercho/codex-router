@@ -161,6 +161,18 @@ test("a proxy credential is stripped for sharing while the endpoint survives", (
     redactProxyCredentials({ HTTP_PROXY: "http://proxy.example/a@b" }),
     { HTTP_PROXY: "http://proxy.example/a@b" },
   );
+  // A raw `@` inside the password still ends userinfo at the last `@` before
+  // the host, which is where Node's URL parser (and so EnvHttpProxyAgent)
+  // splits it. Cutting at the first one left the rest of the password behind.
+  assert.deepEqual(
+    redactProxyCredentials({ HTTPS_PROXY: "http://user:p@ss@proxy.example:8443" }),
+    { HTTPS_PROXY: "http://[REDACTED]@proxy.example:8443" },
+  );
+  // A query or fragment ends the authority as a path does.
+  assert.deepEqual(
+    redactProxyCredentials({ HTTP_PROXY: "http://proxy.example:8080?a=b@c" }),
+    { HTTP_PROXY: "http://proxy.example:8080?a=b@c" },
+  );
   assert.deepEqual(redactProxyCredentials(undefined), undefined);
 });
 
