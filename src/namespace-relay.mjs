@@ -1867,6 +1867,7 @@ export function flattenToolSearchHistory(
   // route that aliases collisions a discovery of the same wire spelling is
   // handed a different one -- so comparing provider names alone let the stale
   // discovered schema back in beside the live tool it was supposed to lose to.
+  const withheld = DEFERRED_DEFINITIONS.get(namespaces);
   const liveWireNames = new Set(NAME_ALIASES.get(namespaces)?.wireOwners?.keys() || []);
   const definitionOwnersByName = new Map();
   const discoveries = [];
@@ -1882,10 +1883,17 @@ export function flattenToolSearchHistory(
         ? `${candidate.native.namespace}${NAMESPACE_DELIMITER}${candidate.native.name}`
         : candidate.nativeName;
       const priorOwner = definitionOwnersByName.get(name);
+      // A reserved alias for the exact deferred identity is discoverable.
+      // Prefer its live schema over the stored copy. A different owner with
+      // the same wire spelling must still shadow a stale discovery.
+      const registered = relay && withheld?.get(name);
+      const deferredMatch = registered &&
+        nativeToolKey(registered.namespace, registered.name) === candidate.identity;
       const shadowedByClient =
-        (visibleNames.has(name) || liveWireNames.has(wireName)) && !priorOwner;
+        (visibleNames.has(name) || (liveWireNames.has(wireName) && !deferredMatch)) && !priorOwner;
       const record = {
         ...candidate,
+        ...(deferredMatch ? { tool: registered.tool } : {}),
         name,
         outputIndex: index,
         shadowed: shadowedByClient || priorOwner !== undefined,

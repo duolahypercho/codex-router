@@ -1093,3 +1093,33 @@ test("every automation operation survives eager, discovered and deferred strict-
   }
   assert.deepEqual(automation.inputSchema, original);
 });
+
+test("client search restores a deferred connector with its current schema", () => {
+  withConnectorAllowList(undefined, () => {
+    const app = { type: "namespace", defer_loading: true, name: "mcp__codex_apps__github",
+      tools: [{ type: "function", name: "lookup", inputSchema: { type: "object" } }] };
+    const stale = {
+      type: "namespace", name: app.name,
+      tools: [{ ...app.tools[0], inputSchema: { type: "object", properties: { old: { type: "string" } } } }],
+    };
+    const input = [
+      { type: "tool_search_call", call_id: "s", execution: "client", arguments: { query: "github" } },
+      { type: "tool_search_output", call_id: "s", execution: "client", status: "completed", tools: [stale] },
+    ];
+    const surface = chatProviderToolSurface([clientToolSearch(), app], "opencode-go",
+      { upstreamModel: "deepseek-v4.1-flash", input });
+    assert.equal(toolSearchRelayAvailable(surface.namespaces), true);
+    assert.equal(surface.tools.length, 1);
+    const history = flattenToolSearchHistory(input, surface.tools, surface.namespaces);
+    assert.equal(history.tools.length, 2);
+    assert.deepEqual(history.tools.at(-1).parameters, { type: "object" });
+    assert.match(history.input[1].output, /mcp__codex_apps__github__lookup/);
+    const call = { type: "function_call", name: "mcp__codex_apps__github__lookup", call_id: "g", arguments: "{}" };
+    const native = rewriteNamespaceResponsePayload({ output: [call] },
+      buildNamespaceLookups(surface.namespaces)).output[0];
+    assert.equal(native.namespace, app.name);
+    assert.equal(native.name, "lookup");
+    const result = { type: "function_call_output", call_id: "g", output: "ok" };
+    assert.deepEqual(flattenNamespacedHistory([native, result], surface.namespaces), [call, result]);
+  });
+});
