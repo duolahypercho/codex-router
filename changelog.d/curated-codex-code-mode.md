@@ -1,0 +1,1 @@
+- **User-curated Codex model entries may now advertise native Code Mode.** Entries in `user-models.json` can opt in by setting `toolMode` to `"code_mode_only"`.

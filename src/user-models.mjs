@@ -72,6 +72,7 @@ const METADATA_FIELDS = new Set([
   "requiresTrailingUserTurn",
   "goalContinuationGuard",
   "isFree",
+  "toolMode",
   "toolSchemaRecursion",
   "supportedEndpoints",
   "reasoningTagPolicy",

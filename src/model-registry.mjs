@@ -742,6 +742,9 @@ function modelProblem(model, providers, slugs, gatewayModels) {
   ) {
     return `model ${model.slug} has an invalid requiresTrailingUserTurn flag`;
   }
+  if (model.toolMode !== undefined && model.toolMode !== "code_mode_only") {
+    return `Invalid toolMode for model ${model.slug}. If toolMode is set, the only supported value is "code_mode_only".`;
+  }
   if (
     model.multiAgentVersion !== undefined &&
     !["v1", "v2"].includes(model.multiAgentVersion)

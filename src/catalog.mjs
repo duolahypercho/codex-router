@@ -766,10 +766,9 @@ export function routedModel(template, model, behaviorTemplate = template) {
     // opt in after their tool and encrypted-payload relay paths are verified.
     multi_agent_version: model.multiAgentVersion || "v1",
   };
-  // Native GPT-5.6 templates may carry this transport/tool-mode switch. It is
-  // not a routed capability and must stay out even when that native entry is
-  // also the conservative fallback template.
-  delete next.tool_mode;
+  // Tool mode comes from the route, never from the native behavior template.
+  if (model.toolMode === "code_mode_only") next.tool_mode = model.toolMode;
+  else delete next.tool_mode;
   // ClinePass strips these unsupported request controls, so Codex must not
   // offer them. Codex requires `supported_reasoning_levels` (a missing key is a
   // serde error that drops the entry), so an empty ladder is the only
