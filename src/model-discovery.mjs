@@ -29,6 +29,11 @@ import {
   applyOpenCodeSessionHeaders,
   isOpenCodeProvider,
 } from "./opencode-session.mjs";
+import {
+  COMMANDCODE_SESSION_FALLBACKS,
+  applyCommandCodeSessionHeaders,
+  isCommandCodeProvider,
+} from "./commandcode-session.mjs";
 import { providerCatalogRouteIds } from "./provider-catalogs.mjs";
 import { readUserModels } from "./user-models.mjs";
 import { credentialStatus } from "./provider-credentials.mjs";
@@ -325,6 +330,13 @@ async function providerPayload(provider, identity) {
     applyOpenCodeSessionHeaders(headers, {
       provider,
       fallback: OPENCODE_SESSION_FALLBACKS.discovery,
+    });
+  }
+  if (isCommandCodeProvider(provider)) {
+    headers["User-Agent"] = `codex-router/${VERSION}`;
+    applyCommandCodeSessionHeaders(headers, {
+      provider,
+      fallback: COMMANDCODE_SESSION_FALLBACKS.discovery,
     });
   }
   return fetchUntrustedModelCatalog(`${baseUrl}/models`, {

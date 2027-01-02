@@ -1,0 +1,1 @@
+- **Command Code requests keep a stable session ID.** Provider API turns and model discovery now send `CommandCode-Session-Id`, while Go-plan fallback carries the same ID as `x-session-id`; it is derived from the Codex thread without exposing the raw client identifier.

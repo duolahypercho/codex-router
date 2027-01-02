@@ -63,6 +63,7 @@ export async function relayCommandCodeGenerate({
   provider,
   apiKey,
   baseUrl,
+  sessionId,
   response,
   signal,
   deferErrors = false,
@@ -74,7 +75,7 @@ export async function relayCommandCodeGenerate({
   const upstream = await fetchImpl(generateEndpoint(baseUrl), {
     method: "POST",
     headers: {
-      ...generateHeaders(apiKey),
+      ...generateHeaders(apiKey, { sessionId }),
       "User-Agent": `codex-router/${VERSION}`,
       "Accept-Encoding": "identity",
     },
