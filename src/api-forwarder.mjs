@@ -113,6 +113,7 @@ import {
   stripCodexEncryptedSchemaAnnotation,
 } from "./tool-schema-root.mjs";
 import { requestGenericProvider } from "./generic-providers.mjs";
+import { acquireQuotaRouterDecision, applyQuotaRouterMetadata, QuotaRouterHookError } from "./quota-router-hook.mjs";
 import { genericProviderWebSocketTarget } from "./generic-providers.mjs";
 import { genericProviderConfigured } from "./generic-provider-readiness.mjs";
 import { withoutInputMessagePhase } from "./message-phase.mjs";
@@ -2044,6 +2045,27 @@ async function handleRequest(request, response) {
         return;
       }
     }
+    // A managed generic provider asks the quota controller for exactly one
+    // decision per dispatch and carries that decision identity on the outbound
+    // request. A refused decision stops the dispatch, so a managed provider is
+    // never called without a decision of its own.
+    let quotaDecision = null;
+    try {
+      quotaDecision = await acquireQuotaRouterDecision({
+        provider: normalized.provider,
+        headers: request.headers,
+        payload: normalized.payload,
+        signal: controller.signal,
+      });
+    } catch (error) {
+      if (error instanceof QuotaRouterHookError) {
+        writeJson(response, error.status, {
+          error: { type: error.code, message: error.message },
+        });
+        return;
+      }
+      throw error;
+    }
     const { response: upstream, dispatcher } = await requestGenericProvider(
       normalized.provider.id,
       `${route}${requestUrl.search}`,
@@ -2054,8 +2076,13 @@ async function handleRequest(request, response) {
           normalized.body,
           undefined,
           normalized.provider,
+          quotaDecision ? quotaDecision.headers : {},
         ),
-        body: normalized.body,
+        // A chat-completions gateway reads the decision identity from the
+        // request metadata, so the identity travels in the body as well.
+        body: quotaDecision && normalized.provider.adapter === "openai-chat"
+          ? applyQuotaRouterMetadata(normalized.body, quotaDecision.metadata)
+          : normalized.body,
         signal: controller.signal,
         // A model generation lives as long as its caller. Discovery and the
         // explicit provider test remain separately bounded.
