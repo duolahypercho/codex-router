@@ -182,6 +182,10 @@ test("native turns bound screenshot history before reaching the backend", async 
       type: "function_call_output", call_id: `capture-${index}`,
       output: [image(index)],
     }));
+    // A completed assistant action separates the historical and pending batches.
+    input.splice(input.length - 2, 0, { type: "message", role: "assistant", content: [
+      { type: "output_text", text: "Checking the latest pair." },
+    ] });
     const result = await fetch(`${routerBase(routerPort)}/responses`, {
       method: "POST",
       headers: { Authorization: "Bearer caller", "Content-Type": "application/json" },
@@ -224,6 +228,10 @@ test("native image 400 retries with fewer older screenshots", async () => {
       type: "function_call_output", call_id: `capture-${index}`,
       output: [{ type: "input_image", image_url: `data:image/jpeg;base64,${"A".repeat(400)}${index}` }],
     }));
+    // A completed assistant action separates the historical and pending batches.
+    input.splice(input.length - 2, 0, { type: "message", role: "assistant", content: [
+      { type: "output_text", text: "Checking the latest pair." },
+    ] });
     const result = await fetch(`${routerBase(routerPort)}/responses`, {
       method: "POST",
       headers: { Authorization: "Bearer caller", "Content-Type": "application/json" },
@@ -233,7 +241,7 @@ test("native image 400 retries with fewer older screenshots", async () => {
     await result.arrayBuffer();
     assert.equal(attempts.length, 2);
     assert.equal(attempts[0].length, 5);
-    assert.ok(attempts[1].length <= 2);
+    assert.deepEqual(attempts[1], input.slice(-2).flatMap(item => item.output));
     assert.equal(attempts[1].at(-1).image_url, input.at(-1).output[0].image_url);
   } finally {
     await stopChild(router);
@@ -241,6 +249,50 @@ test("native image 400 retries with fewer older screenshots", async () => {
     rmSync(stateDir, { recursive: true, force: true });
   }
 });
+
+for (const pendingOnly of [false, true]) {
+  test(pendingOnly
+    ? "a pending image batch is relayed intact and cannot be retried with fewer images"
+    : "a later 5xx with identical Bad Request detail cannot authorize another image POST", async () => {
+    let attempts = 0;
+    const native = await mockServer(async (request, response) => {
+      const { input } = JSON.parse((await readBody(request)).text);
+      if (pendingOnly) {
+        const images = input.flatMap(item => item.output || []).filter(part => part.type === "input_image");
+        assert.equal(images.length, 8);
+      }
+      attempts += 1;
+      response.writeHead(attempts === 1 ? 400 : 500, { "Content-Type": "application/json" });
+      response.end('{"detail":"Bad Request"}');
+    });
+    const stateDir = stateDirectory();
+    const routerPort = await openPort();
+    const router = startRouter({ nativePort: native.port, routerPort, stateDir });
+    try {
+      await waitFor(`${routerBase(routerPort)}/models`, router);
+      const input = Array.from({ length: 8 }, (_, index) => ({
+        type: "function_call_output", call_id: `capture-${index}`,
+        output: [{ type: "input_image", image_url: `data:image/jpeg;base64,${"B".repeat(400)}${index}` }],
+      }));
+      // A completed assistant action separates the historical and pending batches.
+      input.splice(pendingOnly ? 0 : input.length - 2, 0, { type: "message", role: "assistant", content: [
+        { type: "output_text", text: "Checking the latest pair." },
+      ] });
+      const result = await fetch(`${routerBase(routerPort)}/responses`, {
+        method: "POST",
+        headers: { Authorization: "Bearer caller", "Content-Type": "application/json" },
+        body: JSON.stringify({ model: "gpt-5.6-sol", input, stream: true }),
+      });
+      assert.equal(result.status, pendingOnly ? 400 : 500);
+      assert.equal(await result.text(), '{"detail":"Bad Request"}');
+      assert.equal(attempts, pendingOnly ? 1 : 2);
+    } finally {
+      await stopChild(router);
+      await closeServer(native.server);
+      rmSync(stateDir, { recursive: true, force: true });
+    }
+  });
+}
 
 test("default POST policy never replays after the origin consumed and executed the request", async () => {
   let executions = 0;
