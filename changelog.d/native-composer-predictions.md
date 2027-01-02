@@ -1,0 +1,1 @@
+- `./bin/control signed-routing on --preserve-root-openai` keeps the built-in provider for Codex Desktop composer predictions while routing through the managed base URL.
