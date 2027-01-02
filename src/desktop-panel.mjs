@@ -105,8 +105,13 @@ const LOCAL = {
     },
   }),
   desktop_settings: () => ({ islandEnabled: false, islandExpanded: false }),
-  // The router is answering this request, so it is by definition reachable.
-  router_health: () => ({ ok: true, service: "codex-router", status: "ok" }),
+  // The router supplies its live health payload to handlePanelRequest. This
+  // fallback keeps direct command-table callers from inventing a healthy answer.
+  router_health: () => ({
+    ok: false,
+    status: 0,
+    activity: { state: "offline", active: [], activeCount: 0 },
+  }),
   set_island_enabled: () => ({ islandEnabled: false, islandExpanded: false }),
   set_island_expanded: () => ({ islandEnabled: false, islandExpanded: false }),
   show_panel: () => null,
@@ -133,7 +138,7 @@ export async function handlePanelRequest(
   request,
   response,
   route,
-  { writeJson, runCommand = runDesktopCommand, root },
+  { writeJson, runCommand = runDesktopCommand, root, routerHealth },
 ) {
   // index.html loads styles.css and app.js relatively. Served at "/panel" the
   // browser resolves those one level too high and the page renders empty, so
@@ -202,7 +207,19 @@ export async function handlePanelRequest(
 
   const local = panelLocalCommand(command);
   if (local) {
-    writeJson(response, 200, { value: local() });
+    try {
+      const value = command === "router_health" && typeof routerHealth === "function"
+        ? await routerHealth()
+        : local();
+      writeJson(response, 200, { value });
+    } catch {
+      writeJson(response, 503, {
+        error: {
+          type: "unavailable",
+          message: "The router health report is unavailable.",
+        },
+      });
+    }
     return true;
   }
 
