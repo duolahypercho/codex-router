@@ -1,0 +1,1 @@
+- **The router preserves unsuccessful responses wrapped in completion events.** Both empty-response guards recognize failed, incomplete and canceled outcomes even when a gateway labels the event as completed. This keeps the original failure visible and avoids retrying a request the provider already ended.
