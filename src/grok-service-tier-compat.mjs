@@ -37,7 +37,12 @@ function boundary(buffer) {
 
 // Keep the ordinary SSE stream incremental. Oversized or ambiguous events are
 // relayed unchanged rather than retaining an unbounded optional parse buffer.
-export class GrokChatServiceTierTransform extends Transform {
+export class ChatEventTransform extends Transform {
+  #rewriteBody;
+  constructor(rewriteBody) {
+    super();
+    this.#rewriteBody = rewriteBody;
+  }
   #pending = Buffer.alloc(0);
   #passthrough = false;
 
@@ -73,7 +78,7 @@ export class GrokChatServiceTierTransform extends Transform {
       .map(line => line.slice(5).replace(/^ /, "")).join("\n");
     if (!data || data === "[DONE]") return frame;
     const original = Buffer.from(data);
-    const normalized = grokChatServiceTierBody(original);
+    const normalized = this.#rewriteBody(original);
     if (normalized.body === original) return frame;
     let replaced = false;
     return Buffer.from(text.replace(/^data:[^\r\n]*(\r?\n|$)/gm, (_line, ending) => {
@@ -82,4 +87,8 @@ export class GrokChatServiceTierTransform extends Transform {
       return `data: ${normalized.body.toString("utf8")}${ending}`;
     }));
   }
+}
+
+export class GrokChatServiceTierTransform extends ChatEventTransform {
+  constructor() { super(grokChatServiceTierBody); }
 }

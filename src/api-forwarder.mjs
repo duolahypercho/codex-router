@@ -74,7 +74,8 @@ import { relayCommandCodeGenerate } from "./commandcode-relay.mjs";
 import { VERSION } from "./version.mjs";
 import { installStableFetchTransport } from "./fetch-transport.mjs";
 import { zaiCacheUsageTransform } from "./zai-cache-usage.mjs";
-import { GrokChatServiceTierTransform, grokChatServiceTierBody } from "./grok-service-tier-compat.mjs";
+import { ChatEventTransform, GrokChatServiceTierTransform, grokChatServiceTierBody } from "./grok-service-tier-compat.mjs";
+import { mistralChatBody } from "./mistral-chat-content.mjs";
 import {
   buildNamespaceLookupsFromTools,
   createResponsesJsonTransform,
@@ -1714,6 +1715,8 @@ async function relayUpstreamResponse(
 ) {
   await rejectGenerationRedirect(upstream);
   const upstreamContentType = upstream.headers.get("content-type") || "";
+  const mistralStream = normalized.provider.id === "mistral" && upstream.ok &&
+    normalized.route === "/chat/completions" && upstreamContentType.toLowerCase().includes("text/event-stream");
   const grokChat = normalized.provider.id === "grok-api" && normalized.route === "/chat/completions" && upstream.ok;
   const grokStream = grokChat && upstreamContentType.toLowerCase().includes("text/event-stream");
   if (grokChat && upstream.body && upstreamContentType.toLowerCase().includes("application/json")) {
@@ -1824,6 +1827,7 @@ async function relayUpstreamResponse(
       : undefined,
     responsesJson ? createResponsesJsonTransform(flatToNative) : undefined,
     grokStream ? new GrokChatServiceTierTransform() : undefined,
+    mistralStream ? new ChatEventTransform(mistralChatBody) : undefined,
     zaiCacheUsageTransform(normalized.provider.id, upstreamContentType),
   ].filter(Boolean);
   const denylist = transform.length
@@ -1833,7 +1837,7 @@ async function relayUpstreamResponse(
   if (responsesStream) response.setHeader("Content-Type", "text/event-stream; charset=utf-8");
   if (responsesJson) response.setHeader("Content-Type", "application/json; charset=utf-8");
   if (replayJson && !responsesJson) response.setHeader("Content-Type", upstreamContentType);
-  if (grokStream) response.setHeader("Content-Type", upstreamContentType);
+  if (grokStream || mistralStream) response.setHeader("Content-Type", upstreamContentType);
   await pipeResponse(upstream, response, denylist, transform);
   recordUpstreamLimits(normalized, telemetryUpstream);
   if (!QUIET) {
