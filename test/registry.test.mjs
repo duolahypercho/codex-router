@@ -61,6 +61,7 @@ test("provider registry exposes configured API and OAuth model families", () => 
       "clinepass/qwen3.7-max",
       "clinepass/qwen3.7-plus",
       "clinepass/qwen3.8-max",
+      "commandcode/crux-alpha",
       "commandcode/deepseek-v4-flash",
       "commandcode/deepseek-v4-pro",
       "commandcode/deepseek-v4.1-flash",

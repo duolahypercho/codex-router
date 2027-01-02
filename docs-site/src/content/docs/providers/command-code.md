@@ -48,6 +48,7 @@ preserves Command Code's reported cached-token usage.
 | DeepSeek V4 Flash (Command Code) | `commandcode/deepseek-v4-flash` |
 | DeepSeek V4 Pro (Command Code) | `commandcode/deepseek-v4-pro` |
 | DeepSeek V4.1 Flash (Command Code) | `commandcode/deepseek-v4.1-flash` |
+| Crux Alpha (Command Code) | `commandcode/crux-alpha` |
 | GLM-5.2 (Command Code) | `commandcode/glm-5.2` |
 | Kimi K3 (Command Code) | `commandcode/kimi-k3` |
 | Kimi K2.7 Code (Command Code) | `commandcode/kimi-k2.7-code` |
@@ -68,6 +69,16 @@ preserves Command Code's reported cached-token usage.
 | Claude Opus 4.8 (Command Code) | `commandcode-messages/claude-opus-4.8` |
 | Claude Fable 5 (Command Code) | `commandcode-messages/claude-fable-5` |
 | Claude Haiku 4.5 (Command Code) | `commandcode-messages/claude-haiku-4.5` |
+
+Crux Alpha is a free stealth preview available on every Command Code plan,
+including Go, for up to 400 requests a day per account. It reads text and
+images and has a 1,048,576-token context window. The router compacts at 850,000
+tokens. Command Code advertises the model on every plan, including Go. The
+router's Go-plan fallback is exercised through its existing RouteRefusal path,
+while the public Crux entry is documented only on Chat Completions. The
+undisclosed provider may retain prompts and outputs for training, so keep
+sensitive work on a different route. The preview can change or end without
+notice.
 
 Both entries are one selectable family that shares a single stored key;
 enabling or disabling either toggles the whole family together. The live
