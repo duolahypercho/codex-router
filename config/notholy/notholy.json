@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "providers": [
+    {
+      "id": "notholy",
+      "displayName": "NotHoly",
+      "kind": "openai-compatible",
+      "ownedBy": "notholy",
+      "baseUrl": "https://api.notholy.com/v1",
+      "baseUrlEnv": "NOTHOLY_API_BASE_URL",
+      "credential": {
+        "environment": [
+          "NOTHOLY_API_KEY"
+        ],
+        "file": "notholy-api-key.secret",
+        "legacyFiles": [],
+        "keychainServices": [
+          "codex-router-notholy"
+        ],
+        "prompt": "NotHoly API key"
+      }
+    }
+  ]
+}
