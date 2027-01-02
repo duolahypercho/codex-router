@@ -6426,3 +6426,76 @@ test("Moonshot tool repair preserves closed reference conjunctions in namespaces
     assert.deepEqual(repaired[0].inputSchema, schema, "the client's execution schema stays intact");
   }
 });
+
+test("an ordinary namespaced call keeps its raw lossy-number arguments instead of aborting the stream", async () => {
+  const { namespaces } = flattenNamespaceTools([
+    {
+      type: "namespace",
+      name: "composio",
+      tools: [{ type: "function", name: "create_event" }],
+    },
+  ]);
+  for (const argumentsText of [
+    '{"event_id":988800000000013001,"title":"Sync"}',
+    '{"x":1e999}',
+    '{"title":"dup","title":"again"}',
+  ]) {
+    const argumentsLiteral = JSON.stringify(argumentsText);
+    const added =
+      '{"type":"response.output_item.added","item":{"type":"function_call","id":"fc_1",' +
+      '"name":"composio__create_event","call_id":"call_1","arguments":""}}';
+    const done =
+      `{"type":"response.function_call_arguments.done","item_id":"fc_1","arguments":${argumentsLiteral}}`;
+    const itemDone =
+      '{"type":"response.output_item.done","item":{"type":"function_call","id":"fc_1",' +
+      `"name":"composio__create_event","call_id":"call_1","arguments":${argumentsLiteral}}}`;
+    const sse = Buffer.from(
+      `event: response.output_item.added\ndata: ${added}\n\n` +
+        `event: response.function_call_arguments.done\ndata: ${done}\n\n` +
+        `event: response.output_item.done\ndata: ${itemDone}\n\n`,
+      "utf8",
+    );
+    const streamed = await collectBuffer(
+      Readable.from([sse]).pipe(new NamespaceToolCallTransform(namespaces, "text/event-stream")),
+    );
+    const text = streamed.toString("utf8");
+    assert.match(text, /"name":"create_event"/u, argumentsText);
+    assert.match(text, /"namespace":"composio"/u, argumentsText);
+    assert.ok(text.includes(argumentsLiteral), `raw arguments preserved: ${argumentsText}`);
+
+    const json = Buffer.from(
+      '{"output":[{"type":"function_call","name":"composio__create_event",' +
+        `"call_id":"call_1","arguments":${argumentsLiteral}}]}`,
+      "utf8",
+    );
+    const jsonOutput = await collectBuffer(
+      Readable.from([json]).pipe(new NamespaceToolCallTransform(namespaces, "application/json")),
+    );
+    const parsed = JSON.parse(jsonOutput.toString("utf8"));
+    assert.equal(parsed.output[0].namespace, "composio", argumentsText);
+    assert.equal(parsed.output[0].name, "create_event", argumentsText);
+    assert.equal(parsed.output[0].arguments, argumentsText, argumentsText);
+  }
+});
+
+test("lossy arguments stay fatal for an arguments.done whose call never opened as a plain restore", async () => {
+  const { namespaces } = flattenNamespaceTools([
+    { type: "namespace", name: "composio", tools: [{ type: "function", name: "create_event" }] },
+  ]);
+  const lossy = JSON.stringify('{"id":988800000000013001}');
+  // A first, valid call commits a namespace rewrite; the stray done event then
+  // names an item that never opened as a plain restore.
+  const stream =
+    'event: response.output_item.added\n' +
+    'data: {"type":"response.output_item.added","item":{"type":"function_call","id":"fc_ok",' +
+    '"name":"composio__create_event","call_id":"call_ok","arguments":""}}\n\n' +
+    'event: response.function_call_arguments.done\n' +
+    `data: {"type":"response.function_call_arguments.done","item_id":"fc_missing","arguments":${lossy}}\n\n`;
+  await assert.rejects(
+    collectBuffer(
+      Readable.from([Buffer.from(stream, "utf8")]).pipe(
+        new NamespaceToolCallTransform(namespaces, "text/event-stream"),
+      ),
+    ),
+  );
+});
