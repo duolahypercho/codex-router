@@ -18,6 +18,7 @@ async function boot({ locale = "en-US", platform = "linux", embedded = false } =
   const trays = [];
   const applicationMenus = [];
   const lifecycleWrites = [];
+  const startupEvents = [];
   let quitCount = 0;
   let readyCallback;
   const handlers = () => ({
@@ -26,6 +27,7 @@ async function boot({ locale = "en-US", platform = "linux", embedded = false } =
   });
   const app = {
     isPackaged: false,
+    disableHardwareAcceleration() { startupEvents.push("disable-hardware-acceleration"); },
     getLocale: () => locale,
     requestSingleInstanceLock: () => true,
     whenReady: () => ({ then(callback) { readyCallback = callback; } }),
@@ -36,6 +38,7 @@ async function boot({ locale = "en-US", platform = "linux", embedded = false } =
   };
   class BrowserWindow {
     constructor(options) {
+      startupEvents.push("window");
       this.options = options;
       Object.assign(this, handlers());
       this.webContents = {
@@ -127,8 +130,28 @@ async function boot({ locale = "en-US", platform = "linux", embedded = false } =
   const renderer = windows[0].webContents;
   const trusted = () => ({ sender: renderer, senderFrame: renderer.mainFrame });
   const send = (value, event = trusted()) => listeners.get("router-control:interface-language")(event, value);
-  return { windows, trays, applicationMenus, lifecycleWrites, renderer, trusted, send, quits: () => quitCount };
+  return {
+    windows,
+    trays,
+    applicationMenus,
+    lifecycleWrites,
+    startupEvents,
+    renderer,
+    trusted,
+    send,
+    quits: () => quitCount,
+  };
 }
+
+test("macOS disables hardware acceleration before creating the window", async () => {
+  const darwin = await boot({ platform: "darwin" });
+  assert.ok(
+    darwin.startupEvents.indexOf("disable-hardware-acceleration")
+      < darwin.startupEvents.indexOf("window"),
+  );
+  const linux = await boot({ platform: "linux" });
+  assert.equal(linux.startupEvents.includes("disable-hardware-acceleration"), false);
+});
 
 for (const platform of ["linux", "win32", "darwin"]) {
   for (const [locale, label] of [

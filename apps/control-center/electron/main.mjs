@@ -28,6 +28,10 @@ import { interfaceLanguageFromLocale, interfaceMenuTemplates, isInterfaceLanguag
 
 let interfaceLanguage = "en";
 
+// Electron 43 can report ready-to-show while macOS never presents the renderer.
+// Software rendering avoids the persistent white window.
+if (process.platform === "darwin") app.disableHardwareAcceleration();
+
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DEVELOPMENT_ICON = path.resolve(HERE, "..", "assets", "icon.png");
 const DEVELOPMENT_TRAY_TEMPLATE_ICON = path.resolve(HERE, "..", "assets", "trayTemplate.png");
