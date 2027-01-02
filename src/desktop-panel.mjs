@@ -91,6 +91,10 @@ const LOCAL = {
     platform: process.platform,
     island: false,
     shell: "web",
+    // A browser tab cannot float a native overlay above other applications.
+    // State that explicitly so the shared footer disables the activity-pill
+    // switch instead of presenting it as supported.
+    islandSupported: false,
     // What this surface will and will not run, said out loud. The UI could
     // infer it from `shell`, but then two places would encode the same policy
     // and only one of them is the gate. Both lists are the real ones -- a
