@@ -1,0 +1,1 @@
+- **Voight is now a catalog-only provider.** Its OpenAI-compatible API (`https://gateway.voight.xyz/v1`, key `VOIGHT_API_KEY`, endpoint override `VOIGHT_API_BASE_URL`) is registered for routing and credential isolation like the other catalog-only providers. It ships no preselected models: store a key, then run `./bin/curate-models voight` to choose models from its live catalog.
