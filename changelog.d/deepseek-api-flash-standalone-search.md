@@ -1,0 +1,1 @@
+- **DeepSeek V4.1 Flash on the direct DeepSeek API** now opts into Codex standalone search so clients can discover Apps tools on demand instead of sending every schema at startup.

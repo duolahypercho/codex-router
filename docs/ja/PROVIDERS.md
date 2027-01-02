@@ -101,7 +101,7 @@ CLI の例です。
 
 ## 検索
 
-Grok OAuth はプロバイダー側の検索を使います。検証済みルートは `searchTool` で Codex standalone 検索を宣言します。ほかのルートは Perplexity Search サイドカーを明示的に関連付けられます。専用キーと信頼済みの公開 HTTPS 端点が必要です。
+Grok OAuth はプロバイダー側の検索を使います。検証済みルートは `searchTool` で Codex standalone 検索を宣言します。DeepSeek V4.1 Flash では公式 API と opencode Go の両ルートがこの機能を有効にします。ほかのルートは Perplexity Search サイドカーを明示的に関連付けられます。専用キーと信頼済みの公開 HTTPS 端点が必要です。
 
 サイドカーの設定例です。
 

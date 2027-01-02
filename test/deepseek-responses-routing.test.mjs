@@ -451,6 +451,31 @@ test("direct DeepSeek Responses preserves images, reasoning, tools and stream bo
     assert.ok(requests.at(-1).body.tools.some((tool) =>
       tool.type === "function" && tool.name === "fixture__probe"),
     "delegated task input must not hide the available namespace tool");
+    const searchTools = [{
+      type: "tool_search", execution: "client", description: "Search deferred tools.",
+      parameters: { type: "object", properties: { query: { type: "string" } }, required: ["query"], additionalProperties: false },
+    }];
+    const searchHistory = [
+      { type: "tool_search_call", call_id: "search-1", execution: "client", arguments: { query: "calendar" } },
+      { type: "tool_search_output", call_id: "search-1", execution: "client", status: "completed", tools: [{
+        type: "namespace", name: "calendar_fixture", tools: [{
+          type: "function", name: "delete_event", parameters: {
+            type: "object", properties: { id: { type: "string" } }, required: ["id"], additionalProperties: false,
+          },
+        }],
+      }] },
+      { type: "function_call", namespace: "calendar_fixture", name: "delete_event", call_id: "delete-1", arguments: "{\"id\":\"event-1\"}" },
+      { type: "function_call_output", call_id: "delete-1", output: "deleted" },
+    ];
+    const searchResult = await send(searchHistory, { tools: searchTools });
+    assert.equal(searchResult.status, 200);
+    assertTranscript(parseEvents(await searchResult.text()));
+    const searched = requests.at(-1).body;
+    assert.ok(searched.tools.some((tool) => tool.name === "calendar_fixture__delete_event"));
+    assert.ok(searched.input.some((item) => item.type === "function_call" && item.name === "tool_search"));
+    assert.ok(searched.input.some((item) => item.type === "function_call" &&
+      item.name === "calendar_fixture__delete_event" && item.call_id === "delete-1"));
+    assert.ok(searched.input.some((item) => item.type === "function_call_output" && item.call_id === "search-1"));
     mode = "tool";
     const history = [
       { type: "message", role: "user", content: "Review the image." },

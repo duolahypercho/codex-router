@@ -31,8 +31,11 @@
         "text",
         "image"
       ],
+      "searchTool": {
+        "mode": "standalone"
+      },
       "requestProfile": "auto-tool-choice",
-      "compHash": "opencode-go-deepseek-v4-1-flash-v1"
+      "compHash": "opencode-go-deepseek-v4-1-flash-v2"
     }
   ]
 }
