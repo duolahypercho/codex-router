@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import {
   accessSync,
   constants as fsConstants,
@@ -279,6 +279,24 @@ function runnableExecutable(candidate, platform = process.platform) {
   }
 }
 
+// Keep the shim path intact so version managers resolve the same runtime at launch.
+function supportsRouterNode(candidate, environment) {
+  try {
+    const version = execFileSync(candidate, ["--version"], {
+      env: environment,
+      encoding: "utf8",
+      timeout: 2_000,
+      maxBuffer: 1024,
+      windowsHide: true,
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+    const parts = /^v(\d+)\.(\d+)\.\d+$/.exec(version);
+    return parts && (Number(parts[1]) > 22 || (Number(parts[1]) === 22 && Number(parts[2]) >= 19));
+  } catch {
+    return false;
+  }
+}
+
 function discoverExecutable(
   environment,
   executable,
@@ -288,14 +306,14 @@ function discoverExecutable(
   const configured = executable === "node"
     ? runnableExecutable(environment.CODEX_ROUTER_NODE_BIN, platform)
     : undefined;
-  if (configured) return configured;
+  if (configured && supportsRouterNode(configured, environment)) return configured;
   const names = platform === "win32" && !path.extname(executable)
     ? WINDOWS_EXECUTABLE_EXTENSIONS.map((extension) => `${executable}${extension}`)
     : [executable];
   for (const directory of pathEntries(environment, platform, hostExecPath)) {
     for (const name of names) {
       const found = runnableExecutable(path.join(directory, name), platform);
-      if (found) return found;
+      if (found && found !== configured && (executable !== "node" || supportsRouterNode(found, environment))) return found;
     }
   }
   return undefined;

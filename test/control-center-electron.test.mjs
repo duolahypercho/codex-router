@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { EventEmitter, once } from "node:events";
 import { existsSync, realpathSync, symlinkSync } from "node:fs";
-import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, copyFile, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -939,16 +939,38 @@ test("control center knows each installer's stable checkout location", () => {
   );
 });
 
+async function writeSupportedNodeFixture(file) {
+  if (process.platform === "win32") return copyFile(process.execPath, file);
+  await writeFile(file, "#!/bin/sh\necho v22.19.0\n", { mode: 0o700 });
+}
+
 test("control center repairs the runtime PATH for desktop-launched commands", async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "router-control-node-"));
   const nodeName = process.platform === "win32" ? "node.exe" : "node";
   const node = path.join(directory, nodeName);
   try {
-    await writeFile(node, "", { mode: 0o700 });
+    await writeSupportedNodeFixture(node);
     const environment = runtimeEnvironment({ PATH: directory, KEEP_ME: "yes" });
     assert.equal(environment.KEEP_ME, "yes");
     assert.equal(environment.PATH.split(path.delimiter)[0], directory);
     assert.equal(environment.CODEX_ROUTER_NODE_BIN, node);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("discovery skips obsolete Node even when explicitly configured", { skip: process.platform === "win32" }, async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "router-old-node-"));
+  try {
+    const old = path.join(directory, "node");
+    await writeFile(old, "#!/bin/sh\necho v22.18.9\n", { mode: 0o700 });
+    const environment = runtimeEnvironment({
+      PATH: [directory, path.dirname(process.execPath)].join(path.delimiter),
+      CODEX_ROUTER_NODE_BIN: old,
+    });
+    assert.equal(realpathSync(environment.CODEX_ROUTER_NODE_BIN), realpathSync(process.execPath));
+    await writeFile(old, "#!/bin/sh\necho v22.19.0\n");
+    assert.equal(runtimeEnvironment({ PATH: directory }).CODEX_ROUTER_NODE_BIN, old);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
@@ -963,7 +985,7 @@ test("the recorded runtime keeps the name a version-manager shim dispatches on",
   try {
     const dispatcher = path.join(directory, "volta-shim");
     const node = path.join(directory, "node");
-    await writeFile(dispatcher, "", { mode: 0o700 });
+    await writeSupportedNodeFixture(dispatcher);
     symlinkSync(dispatcher, node);
     const environment = runtimeEnvironment({ PATH: directory });
     assert.equal(environment.CODEX_ROUTER_NODE_BIN, node);
@@ -979,7 +1001,7 @@ test("an operator's own runtime choice is honored exactly as written", async () 
   const nodeName = process.platform === "win32" ? "node.exe" : "node";
   try {
     const chosen = path.join(directory, nodeName);
-    await writeFile(chosen, "", { mode: 0o700 });
+    await writeSupportedNodeFixture(chosen);
     assert.equal(
       runtimeEnvironment({ PATH: "", CODEX_ROUTER_NODE_BIN: chosen }).CODEX_ROUTER_NODE_BIN,
       chosen,
@@ -1007,7 +1029,7 @@ test("Windows detached tray refresh runs outside the package on external node.ex
     await mkdir(packageDirectory, { recursive: true });
     await mkdir(runtimeDirectory, { recursive: true });
     await writeFile(packagedExecutable, "");
-    await writeFile(externalNode, "");
+    await writeSupportedNodeFixture(externalNode);
     const launch = detachedControlRuntime(
       {
         PATH: "",
@@ -1026,7 +1048,7 @@ test("Windows detached tray refresh runs outside the package on external node.ex
     assert.doesNotMatch(detached, /spawn\(process\.execPath/);
 
     const inPackageNode = path.join(packageDirectory, "node.exe");
-    await writeFile(inPackageNode, "");
+    await writeSupportedNodeFixture(inPackageNode);
     assert.throws(
       () => detachedControlRuntime(
         { PATH: "", CODEX_ROUTER_NODE_BIN: inPackageNode },
