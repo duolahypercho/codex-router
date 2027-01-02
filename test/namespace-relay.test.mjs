@@ -4959,6 +4959,80 @@ test("one-byte fragmented SSE preserves escaped and multibyte custom input", asy
   assert.match(output, /event: response\.custom_tool_call_input\.done/);
 });
 
+test("bridged custom-tool streams withhold reordered JSON deltas and relay the completed input", async () => {
+  const namespaces = new Map();
+  bridgeCustomTools([{ type: "custom", name: "apply_patch" }], [], namespaces);
+  const patch = "*** Begin Patch\n*** Add File: src/a.js\n+export const ok = true;\n*** End Patch";
+  const argumentsText = JSON.stringify({ path: "src/a.js", input: patch });
+  const firstDeltaLength = '{"path":"src/a.js",'.length;
+  const events = [
+    {
+      type: "response.output_item.added",
+      output_index: 0,
+      item: {
+        type: "function_call",
+        id: "fc_reordered",
+        call_id: "call_reordered",
+        name: "apply_patch",
+        arguments: "",
+      },
+    },
+    {
+      type: "response.function_call_arguments.delta",
+      output_index: 0,
+      item_id: "fc_reordered",
+      delta: argumentsText.slice(0, firstDeltaLength),
+    },
+    {
+      type: "response.function_call_arguments.delta",
+      output_index: 0,
+      item_id: "fc_reordered",
+      delta: argumentsText.slice(firstDeltaLength),
+    },
+    {
+      type: "response.function_call_arguments.done",
+      output_index: 0,
+      item_id: "fc_reordered",
+      arguments: argumentsText,
+    },
+    {
+      type: "response.output_item.done",
+      output_index: 0,
+      item: {
+        type: "function_call",
+        id: "fc_reordered",
+        call_id: "call_reordered",
+        name: "apply_patch",
+        arguments: argumentsText,
+      },
+    },
+  ];
+  const source = events
+    .map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`)
+    .join("");
+  const output = await collect(
+    Readable.from([source]).pipe(
+      new NamespaceToolCallTransform(namespaces, "text/event-stream"),
+    ),
+  );
+  const payloads = output.split(/\n\n/).filter(Boolean).map((block) => {
+    const data = block.split("\n").find((line) => line.startsWith("data: "));
+    return JSON.parse(data.slice(6));
+  });
+  assert.equal(payloads[0].item.type, "custom_tool_call");
+  assert.equal(
+    payloads.some((event) => event.type === "response.custom_tool_call_input.delta"),
+    false,
+  );
+  assert.equal(
+    payloads.find((event) => event.type === "response.custom_tool_call_input.done")?.input,
+    patch,
+  );
+  assert.equal(payloads.at(-1).item.type, "custom_tool_call");
+  assert.equal(payloads.at(-1).item.input, patch);
+  assert.doesNotMatch(output, /response\.function_call_arguments/u);
+});
+
 test("native custom-tool streams accept LiteLLM content-wrapped legacy argument events", async () => {
   const input = "console.log(6 * 7);\n";
   const argumentsText = JSON.stringify({ content: input });
