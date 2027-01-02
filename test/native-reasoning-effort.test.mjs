@@ -65,3 +65,75 @@ test("fresh account reasoning metadata narrows the captured fallback", () => {
   normalizeNativeReasoningEffort(payload, { models });
   assert.equal(payload.reasoning.effort, "low");
 });
+
+test("replayed configuration_update items in input clamp stale efforts without mutating originals", () => {
+  const staleMinimal = {
+    type: "configuration_update",
+    reasoning: { effort: "minimal", summary: "auto" },
+  };
+  const staleUltraFlat = {
+    type: "configuration_update",
+    reasoning_effort: "ultra",
+  };
+  const supportedUpdate = {
+    type: "configuration_update",
+    reasoning: { effort: "medium" },
+  };
+  const unknownUpdate = {
+    type: "configuration_update",
+    reasoning: { effort: "future" },
+  };
+  const unrelatedItem = {
+    type: "message",
+    role: "user",
+    reasoning: { effort: "minimal" },
+  };
+  const originalInput = [
+    unrelatedItem,
+    staleMinimal,
+    supportedUpdate,
+    unknownUpdate,
+    staleUltraFlat,
+  ];
+  const payload = {
+    model: "gpt-6-astra",
+    reasoning: { effort: "medium" },
+    input: originalInput,
+  };
+
+  const changes = normalizeNativeReasoningEffort(payload, { models: [astra] });
+
+  assert.deepEqual(changes, [
+    { field: "input.configuration_update.reasoning.effort", from: "minimal", to: "low" },
+    { field: "input.configuration_update.reasoning_effort", from: "ultra", to: "max" },
+  ]);
+  assert.notEqual(payload.input, originalInput);
+  assert.deepEqual(payload.input[0], unrelatedItem);
+  assert.equal(payload.input[0], unrelatedItem);
+  assert.deepEqual(payload.input[1], {
+    type: "configuration_update",
+    reasoning: { effort: "low", summary: "auto" },
+  });
+  assert.equal(staleMinimal.reasoning.effort, "minimal");
+  assert.equal(payload.input[2], supportedUpdate);
+  assert.equal(payload.input[3], unknownUpdate);
+  assert.deepEqual(payload.input[4], {
+    type: "configuration_update",
+    reasoning_effort: "max",
+  });
+  assert.equal(staleUltraFlat.reasoning_effort, "ultra");
+});
+
+test("input array reference is preserved when no configuration_update item changes", () => {
+  const originalInput = [
+    { type: "configuration_update", reasoning: { effort: "high" } },
+    { type: "message", role: "user", content: [] },
+  ];
+  const payload = {
+    model: "gpt-6-astra",
+    reasoning: { effort: "medium" },
+    input: originalInput,
+  };
+  assert.deepEqual(normalizeNativeReasoningEffort(payload, { models: [astra] }), []);
+  assert.equal(payload.input, originalInput);
+});

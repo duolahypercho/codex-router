@@ -4,6 +4,7 @@ import net from "node:net";
 import test from "node:test";
 
 import { authenticatedRoute } from "../src/caller-auth.mjs";
+import { normalizeNativeReasoningEffort } from "../src/native-reasoning-effort.mjs";
 import {
   handleResponsesWebSocketUpgrade,
   RESPONSES_WEBSOCKET_BETA,
@@ -2029,4 +2030,57 @@ test("post-terminal cleanup cannot own the queue or certify an unsuccessful cont
       peer.close();
     });
   }
+});
+
+test("incremental WebSocket continuations preserve replayed configuration_update items for native effort clamping", async (t) => {
+  const forwarded = [];
+  const supported = new Map([["gpt-6-astra", ["low", "medium", "high", "xhigh", "max"]]]);
+  const { server, port } = await startServer(async (request, response) => {
+    const chunks = [];
+    for await (const chunk of request) chunks.push(chunk);
+    const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    normalizeNativeReasoningEffort(body, { supportedLevelsForModel: (model) => supported.get(model) });
+    forwarded.push(body);
+    const id = forwarded.length === 1 ? "resp-ws-1" : "resp-ws-2";
+    sse(response, [
+      { type: "response.created", response: { id } },
+      { type: "response.completed", response: { id, output: [] } },
+    ]);
+  });
+  t.after(() => server.close());
+  const { peer, socket } = await connect(port);
+  t.after(() => socket.destroy());
+
+  peer.sendJson(createRequest({
+    model: "gpt-6-astra",
+    reasoning: { effort: "medium" },
+    input: [
+      { type: "configuration_update", reasoning: { effort: "minimal", summary: "auto" } },
+      { type: "message", role: "user", content: [{ type: "input_text", text: "turn one" }] },
+    ],
+  }));
+  assert.equal((await peer.nextJson()).type, "response.created");
+  assert.equal((await peer.nextJson()).type, "response.completed");
+
+  peer.sendJson(createRequest({
+    model: "gpt-6-astra",
+    previous_response_id: "resp-ws-1",
+    reasoning: { effort: "high" },
+    input: [
+      { type: "message", role: "user", content: [{ type: "input_text", text: "turn two" }] },
+    ],
+  }));
+  assert.equal((await peer.nextJson()).type, "response.created");
+  assert.equal((await peer.nextJson()).type, "response.completed");
+
+  assert.equal(forwarded.length, 2);
+  for (const body of forwarded) {
+    const configUpdate = body.input.find((item) => item?.type === "configuration_update");
+    assert.deepEqual(configUpdate, {
+      type: "configuration_update",
+      reasoning: { effort: "low", summary: "auto" },
+    });
+  }
+  assert.equal(forwarded[1].input.filter((item) => item?.type === "message").length, 2);
+  peer.close();
 });

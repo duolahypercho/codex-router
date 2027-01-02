@@ -1658,6 +1658,101 @@ test("native passthrough clamps a stale effort after a model switch", async () =
   }
 });
 
+test("native passthrough clamps stale reasoning effort in replayed configuration_update items on /responses and /responses/compact", async () => {
+  const nativeRequests = [];
+  const native = await mockServer(async (request, response) => {
+    nativeRequests.push({ url: request.url, body: await bodyJson(request) });
+    json(response, 200, { id: "native-ok", output: [] });
+  });
+  const testRoot = mkdtempSync(path.join(os.tmpdir(), "native-config-update-effort-"));
+  const stateDir = path.join(testRoot, "state");
+  const codexHome = path.join(testRoot, "codex");
+  mkdirSync(stateDir, { recursive: true });
+  mkdirSync(codexHome, { recursive: true });
+  writeFileSync(
+    path.join(stateDir, "native-models.json"),
+    JSON.stringify({
+      models: [{
+        slug: "gpt-6-astra",
+        supported_reasoning_levels: ["low", "medium", "high", "xhigh", "max"].map(
+          (effort) => ({ effort, description: effort }),
+        ),
+      }],
+    }),
+  );
+  const authPath = path.join(testRoot, "auth.json");
+  writeFileSync(
+    authPath,
+    JSON.stringify({
+      auth_mode: "chatgpt",
+      tokens: {
+        access_token: "test-native-session-token",
+        account_id: "test-native-account",
+      },
+    }),
+    { mode: 0o600 },
+  );
+  const routerPort = await openPort();
+  const router = run("router.mjs", {
+    CODEX_ROUTER_PORT: String(routerPort),
+    CODEX_NATIVE_BASE_URL: `http://127.0.0.1:${native.port}/backend-api/codex`,
+    CODEX_ROUTER_NATIVE_SESSION_FALLBACK: "1",
+    MODEL_ROUTER_CODEX_AUTH: authPath,
+    MODEL_ROUTER_STATE_DIR: stateDir,
+    CODEX_HOME: codexHome,
+    CODEX_ROUTER_QUIET: "1",
+  });
+  const headers = {
+    Authorization: `Bearer ${CALLER_KEY}`,
+    "Content-Type": "application/json",
+  };
+  const replayedInput = [
+    { role: "user", content: "earlier turn" },
+    { type: "configuration_update", reasoning: { effort: "minimal", summary: "auto" } },
+    { type: "configuration_update", reasoning: { effort: "future" } },
+  ];
+
+  try {
+    await waitFor(`${routerBase(routerPort)}/models`, router);
+    for (const endpoint of ["/responses", "/responses/compact"]) {
+      const response = await fetch(`${routerBase(routerPort)}${endpoint}`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          model: "gpt-6-astra",
+          input: replayedInput,
+          reasoning: { effort: "medium" },
+        }),
+      });
+      assert.equal(response.status, 200, await response.text());
+    }
+
+    assert.equal(nativeRequests.length, 2);
+    assert.equal(nativeRequests[0].url, "/backend-api/codex/responses");
+    assert.equal(nativeRequests[1].url, "/backend-api/codex/responses/compact");
+    for (const sent of nativeRequests) {
+      assert.equal(sent.body.reasoning.effort, "medium");
+      assert.deepEqual(sent.body.input[0], { role: "user", content: "earlier turn" });
+      assert.deepEqual(sent.body.input[1], {
+        type: "configuration_update",
+        reasoning: { effort: "low", summary: "auto" },
+      });
+      assert.deepEqual(sent.body.input[2], {
+        type: "configuration_update",
+        reasoning: { effort: "future" },
+      });
+    }
+    assert.match(
+      router.testErrors(),
+      /normalized stale native reasoning effort model=gpt-6-astra field=input\.configuration_update\.reasoning\.effort from=minimal to=low/,
+    );
+  } finally {
+    await stopChild(router);
+    await closeServer(native.server);
+    rmSync(testRoot, { recursive: true, force: true });
+  }
+});
+
 test("router permits a compressed context larger than the encoded request limit", async () => {
   let receivedInputLength = 0;
   const native = await mockServer(async (request, response) => {
